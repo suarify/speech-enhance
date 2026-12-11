@@ -19,7 +19,13 @@ function findChunk(v, name, from = 12) {
   return null
 }
 
-/** Decode a WAV into { audio, sampleRate }. Handles 16/24/32-bit int and 32-bit float. */
+/**
+ * Decode WAV bytes to { audio, sampleRate }.
+ *
+ * Multi-channel files are reduced to the channel with the most energy rather
+ * than channel 0: a voice can sit on one channel only (or channels can be
+ * out of phase, where averaging would cancel the voice to silence).
+ */
 export function decodeWav(bytes) {
   const v = view(bytes)
   if (fourcc(v, 0) !== 'RIFF' || fourcc(v, 8) !== 'WAVE') throw new Error('not a WAV file')
@@ -30,33 +36,45 @@ export function decodeWav(bytes) {
   const channels = v.getUint16(fmt.data + 2, true)
   const sampleRate = v.getUint32(fmt.data + 4, true)
   const bits = v.getUint16(fmt.data + 14, true)
-  const count = Math.floor(data.size / (channels * (bits / 8)))
-  const out = new Float32Array(count)
+  const bytesPerSample = bits / 8
+  const frames = Math.floor(data.size / (channels * bytesPerSample))
   const off = data.data
-  if (format === 3 && bits === 32) {
-    for (let i = 0; i < count; i++) out[i] = v.getFloat32(off + i * channels * 4, true)
-  } else if (format === 1 && bits === 16) {
-    for (let i = 0; i < count; i++) out[i] = v.getInt16(off + i * channels * 2, true) / 32768
-  } else if (format === 1 && bits === 24) {
-    for (let i = 0; i < count; i++) {
-      const p = off + i * channels * 3
-      let x = v.getUint8(p) | (v.getUint8(p + 1) << 8) | (v.getUint8(p + 2) << 16)
-      if (x & 0x800000) x |= ~0xffffff
-      out[i] = x / 8388608
-    }
-  } else if (format === 1 && bits === 32) {
-    for (let i = 0; i < count; i++) out[i] = v.getInt32(off + i * channels * 4, true) / 2147483648
-  } else {
+
+  if (channels < 1) throw new Error('WAV has no channels')
+  if (!((format === 1 && [16, 24, 32].includes(bits)) || (format === 3 && bits === 32))) {
     throw new Error(`unsupported WAV format=${format} bits=${bits}`)
   }
-  // Downmix to mono; everything downstream is mono.
-  if (channels > 1) {
-    // Take the first channel: everything downstream is mono voice.
-    const mono = new Float32Array(count)
-    for (let i = 0; i < count; i++) mono[i] = out[i]
-    return { audio: mono, sampleRate }
+
+  const read = (frame, ch) => {
+    const p = off + (frame * channels + ch) * bytesPerSample
+    if (format === 3) return v.getFloat32(p, true)
+    if (bits === 16) return v.getInt16(p, true) / 32768
+    if (bits === 32) return v.getInt32(p, true) / 2147483648
+    let x = v.getUint8(p) | (v.getUint8(p + 1) << 8) | (v.getUint8(p + 2) << 16)
+    if (x & 0x800000) x |= ~0xffffff
+    return x / 8388608
   }
-  return { audio: out, sampleRate }
+
+  if (channels === 1) {
+    const out = new Float32Array(frames)
+    for (let i = 0; i < frames; i++) out[i] = read(i, 0)
+    return { audio: out, sampleRate, channel: 0 }
+  }
+
+  // Pick the loudest channel.
+  let best = 0
+  let bestEnergy = -1
+  for (let ch = 0; ch < channels; ch++) {
+    let energy = 0
+    for (let i = 0; i < frames; i++) {
+      const s = read(i, ch)
+      energy += s * s
+    }
+    if (energy > bestEnergy) { bestEnergy = energy; best = ch }
+  }
+  const out = new Float32Array(frames)
+  for (let i = 0; i < frames; i++) out[i] = read(i, best)
+  return { audio: out, sampleRate, channel: best }
 }
 
 /** Encode mono Float32 PCM as a 16-bit WAV ArrayBuffer. */

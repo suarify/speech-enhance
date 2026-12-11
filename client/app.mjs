@@ -200,8 +200,17 @@ async function enhanceBuffer(x, label, filename) {
   for (const p of pieces) { y.set(p, off); off += p.length }
 
   if (y.length < RATE * 0.1) throw new Error(`Output was too short (${y.length} samples).`)
-  const outPeak = peakOf(y)
+  let outPeak = peakOf(y)
   if (outPeak < 1e-3) throw new Error('The model returned silence. Reload the page and try again.')
+
+  // A very quiet result reads as "no sound". Lift it so it is audible.
+  let note = ''
+  if (outPeak < 0.1) {
+    const k = 0.9 / outPeak
+    for (let i = 0; i < y.length; i++) y[i] *= k
+    outPeak = peakOf(y)
+    note = ' (level lifted)'
+  }
 
   // Reveal the container BEFORE assigning src: a media element created inside a
   // display:none subtree can end up silent in Chrome.
@@ -210,21 +219,32 @@ async function enhanceBuffer(x, label, filename) {
   showAfter(y, filename)
   $('vizPhase').textContent = 'Done'
   $('vizPct').textContent = '100%'
-  $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · peak ${outPeak.toFixed(2)}`
+  $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · peak ${outPeak.toFixed(2)}${note}`
 }
 
 /* ---------------------------------------------------------------- file mode --- */
 async function to48k(bytes) {
-  let audio, sr
+  let audio, sr, channel = 0
   try {
-    ({ audio, sampleRate: sr } = decodeWav(bytes))
+    ({ audio, sampleRate: sr, channel } = decodeWav(bytes))
   } catch {
     const ctx = new AudioContext()
     const decoded = await ctx.decodeAudioData(bytes.slice(0))
-    audio = decoded.getChannelData(0)
     sr = decoded.sampleRate
+    // Downmix by picking the loudest channel, never channel 0 blindly.
+    let best = 0
+    let bestEnergy = -1
+    for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
+      const d = decoded.getChannelData(ch)
+      let e = 0
+      for (let i = 0; i < d.length; i += 16) e += d[i] * d[i]
+      if (e > bestEnergy) { bestEnergy = e; best = ch }
+    }
+    audio = decoded.getChannelData(best)
+    channel = best
     await ctx.close()
   }
+  if (channel > 0) console.info(`using channel ${channel} (loudest)`)
   if (sr === RATE) return new Float32Array(audio)
   return resampleAt(new Float32Array(audio), sr, RATE, 0, Math.round((audio.length * RATE) / sr))
 }

@@ -2,8 +2,9 @@
 import * as stitch from './stitch.test.mjs'
 import * as resample from './resample.test.mjs'
 import * as stream from './stream-filter.test.mjs'
+import * as wav from './wav.test.mjs'
 
-const cases = Object.entries({ ...stitch, ...resample, ...stream })
+const cases = Object.entries({ ...stitch, ...resample, ...stream, ...wav })
 let failed = 0
 for (const [name, fn] of cases) {
   try {
