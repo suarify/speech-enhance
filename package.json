@@ -1,0 +1,35 @@
+{
+  "name": "voicefixer-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "VoiceFixer speech restoration in the browser (ONNX/WebGPU) and Node (ONNX/CPU), with streaming and upload APIs",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "browser": "./src/browser.mjs",
+      "node": "./src/node.mjs",
+      "default": "./src/browser.mjs"
+    },
+    "./browser": "./src/browser.mjs",
+    "./node": "./src/node.mjs",
+    "./wav": "./src/wav.mjs",
+    "./resample": "./src/resample.mjs",
+    "./stitch": "./src/stitch.mjs"
+  },
+  "scripts": {
+    "assets": "python scripts/fetch-assets.py",
+    "sample": "python scripts/make-test-sample.py",
+    "test": "node tests/run.mjs",
+    "test:checkpoint": "python scripts/test-enhance.py",
+    "client": "python server/py/server.py",
+    "server:py": "python server/py/server.py",
+    "server:node": "node server/node/server.mjs"
+  },
+  "optionalDependencies": {
+    "onnxruntime-node": "^1.23.2"
+  }
+}

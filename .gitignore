@@ -1,0 +1,8 @@
+checkpoints/
+samples/*.wav
+node_modules/
+dist/
+*.part
+__pycache__/
+.pytest_cache/
+.DS_Store
