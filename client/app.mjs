@@ -396,12 +396,13 @@ async function enhanceInCloud(x) {
   $('bar').style.width = ''
   $('vizPhase').textContent = 'Enhancing in the cloud'
   const t0 = performance.now()
-  const tick = setInterval(() => {
+  const updateCloudProgress = () => {
     const s = ((performance.now() - t0) / 1000).toFixed(0)
     $('vizPct').textContent = `${s}s`
     $('vizDetail').textContent = `Uploading and enhancing on the server, ${s}s elapsed. No model download.`
-  }, 250)
-  tick()
+  }
+  updateCloudProgress()
+  const timer = setInterval(updateCloudProgress, 250)
   try {
     const bytes = encodeWav(x, RATE)
     log(`cloud: uploading ${(bytes.byteLength / 1048576).toFixed(2)} MB`)
@@ -420,7 +421,7 @@ async function enhanceInCloud(x) {
     const decoded = decodeWav(out)
     return decoded.audio
   } finally {
-    clearInterval(tick)
+    clearInterval(timer)
     $('track').classList.remove('busy')
   }
 }
