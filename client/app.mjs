@@ -39,10 +39,8 @@ log(`secure context: ${isSecureContext}, online: ${navigator.onLine}`)
 /* ------------------------------------------------------------ status pill --- */
 function setStatus(state, text) {
   const el = $('status')
-  el.classList.remove('ready', 'loading', 'error')
-  if (state === 'ready') el.classList.add('ready')
-  if (state === 'loading') el.classList.add('loading')
-  if (state === 'error') el.classList.add('error')
+  el.classList.remove('ready', 'loading', 'error', 'cloud')
+  if (['ready', 'loading', 'error', 'cloud'].includes(state)) el.classList.add(state)
   $('statusText').textContent = text
 }
 
@@ -166,13 +164,13 @@ function setProcMode(next, quiet = false) {
   log(`mode -> ${next}`)
   if (next === 'cloud') {
     if (player.playing) pause()
-    setStatus('ready', 'CLOUD MODE')
+    setStatus('cloud', 'CLOUD MODE')
     $('viz').classList.add('hidden')
     $('track').classList.remove('busy')
     $('bar').style.width = '0%'
     $('vizPct').textContent = ''
     $('vizPhase').textContent = 'Cloud mode'
-    $('vizDetail').textContent = 'Sent to our server for enhancement. No model download needed.'
+    $('vizDetail').textContent = 'Files are sent to our server for enhancement. No model download needed.'
   } else {
     $('vizPhase').textContent = modelReady ? 'Ready' : 'Loading model…'
     $('vizDetail').textContent = modelReady
@@ -395,25 +393,36 @@ window.addEventListener('resize', () => draw())
 /* ------------------------------------------------------------------ cloud --- */
 async function enhanceInCloud(x) {
   $('track').classList.add('busy')
-  $('vizPhase').textContent = 'Enhancing on server'
-  $('vizPct').textContent = 'CLOUD'
-  const bytes = encodeWav(x, RATE)
+  $('bar').style.width = ''
+  $('vizPhase').textContent = 'Enhancing in the cloud'
   const t0 = performance.now()
-  log(`cloud: uploading ${(bytes.byteLength / 1048576).toFixed(2)} MB`)
-  const res = await fetch('/api/enhance', {
-    method: 'POST',
-    headers: { 'Content-Type': 'audio/wav' },
-    body: bytes,
-  })
-  if (!res.ok) {
-    const text = await res.text().catch(() => '')
-    throw new Error(`Cloud enhance failed (${res.status}). ${text.slice(0, 160)}`)
+  const tick = setInterval(() => {
+    const s = ((performance.now() - t0) / 1000).toFixed(0)
+    $('vizPct').textContent = `${s}s`
+    $('vizDetail').textContent = `Uploading and enhancing on the server, ${s}s elapsed. No model download.`
+  }, 250)
+  tick()
+  try {
+    const bytes = encodeWav(x, RATE)
+    log(`cloud: uploading ${(bytes.byteLength / 1048576).toFixed(2)} MB`)
+    const res = await fetch('/api/enhance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'audio/wav' },
+      body: bytes,
+    })
+    if (!res.ok) {
+      const text = await res.text().catch(() => '')
+      throw new Error(`Cloud enhance failed (${res.status}). ${text.slice(0, 160)}`)
+    }
+    const out = await res.arrayBuffer()
+    const ms = Math.round(performance.now() - t0)
+    log(`cloud: got ${(out.byteLength / 1024).toFixed(0)} kB in ${ms} ms`)
+    const decoded = decodeWav(out)
+    return decoded.audio
+  } finally {
+    clearInterval(tick)
+    $('track').classList.remove('busy')
   }
-  const out = await res.arrayBuffer()
-  const ms = Math.round(performance.now() - t0)
-  log(`cloud: got ${(out.byteLength / 1024).toFixed(0)} kB in ${ms} ms`)
-  const decoded = decodeWav(out)
-  return decoded.audio
 }
 
 /* --------------------------------------------------------------- enhancing --- */
@@ -424,7 +433,6 @@ async function enhanceBuffer(x, label, filename) {
   let y
   if (procMode === 'cloud') {
     y = await enhanceInCloud(x)
-    $('track').classList.remove('busy')
   } else {
     await ensureModel()
     $('vizPhase').textContent = 'Enhancing speech'

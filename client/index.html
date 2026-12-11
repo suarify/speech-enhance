@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SpeechEnhance - Free Podcast Audio Enhancer and Speech Cleaner (No Upload)</title>
-<meta name="description" content="Clean up audio for free with 100% privacy. SpeechEnhance makes voice recordings sound as if they were recorded in a professional podcasting studio. Runs in your browser, no upload, no sign-up.">
+<meta name="description" content="Clean up audio for free with 100% privacy. SpeechEnhance removes background noise, room echo and clipping, then enhances clarity so recordings sound studio made. Runs in your browser, no upload, no sign-up.">
 <meta name="keywords" content="speech enhance, speechenhance, free speech enhancement, free audio enhancer, free podcast audio enhancer, suarify, suarify.my, suarify speech enhance, online speech cleaner free, remove background noise from podcast free, browser audio noise remover, ai voice cleaner online free, offline audio noise remover browser, no upload podcast audio enhancer, private browser voice cleaner, webassembly audio enhancer, client side speech enhancement, clean up podcast audio without uploading, remove room echo from voice recording free, fix bad mic audio in browser, free alternative to adobe podcast enhance, instant voice isolation no sign up, voice fixer, denoise speech, dereverberation, declipping, bandwidth extension, 48kHz mono WAV">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Suarify">
 <meta property="og:site_name" content="SpeechEnhance by Suarify">
 <meta property="og:type" content="website">
 <meta property="og:title" content="SpeechEnhance - Clean up audio for free with 100% privacy">
-<meta property="og:description" content="Enhance Speech makes voice recordings sound as if they were recorded in a professional podcasting studio. Free, private, in your browser.">
+<meta property="og:description" content="Enhance the voice, restore the take. Free, private speech enhancement that makes any recording sound studio made.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://speech-enhance.suarify.my/client/index.html">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22black%22/><text x=%2250%22 y=%2273%22 font-size=%2262%22 font-family=%22Inter,sans-serif%22 font-weight=%22700%22 text-anchor=%22middle%22 fill=%22white%22>S</text></svg>">
@@ -24,7 +24,7 @@
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Any (web browser)",
   "url": "https://speech-enhance.suarify.my/",
-  "description": "Free, private speech enhancement that restores noisy, reverberant, clipped or low-bandwidth voice recordings to podcast quality. Runs locally in the browser on WebGPU or WebAssembly, with an optional cloud mode.",
+  "description": "Free, private speech enhancement that removes noise, room echo and clipping, then restores full-band clarity. Runs locally in the browser on WebGPU or WebAssembly, with an optional cloud mode.",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "featureList": [
     "Background noise removal",
@@ -38,45 +38,62 @@
 }
 </script>
 <style>
-  :root { --ink:#000; --paper:#fff; --mute:#6b6b6b; --line:#e4e4e4; }
+  :root {
+    --ink:#111; --paper:#fff; --mute:#6b6b6b; --line:#e6e6e6;
+    --ok:#15803d; --wait:#b45309; --bad:#b91c1c; --cloud:#1d4ed8;
+  }
   * { box-sizing:border-box; }
   html,body { margin:0; padding:0; }
   body { background:var(--paper); color:var(--ink); font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; -webkit-font-smoothing:antialiased; }
 
-  header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px clamp(16px,5vw,64px); background:var(--ink); color:var(--paper); flex-wrap:wrap; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px clamp(16px,5vw,64px); background:var(--paper); border-bottom:1px solid var(--line); flex-wrap:wrap; }
   .brand { display:inline-flex; align-items:center; gap:10px; }
   .brand svg { display:block; }
-  .mark { font-size:clamp(17px,3vw,23px); font-weight:700; letter-spacing:-.03em; color:#fff; }
-  .mark span { font-weight:400; color:#c9c9c9; }
-  .headright { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .mark { font-size:clamp(18px,3vw,24px); font-weight:700; letter-spacing:-.03em; color:var(--ink); }
+  .mark span { font-weight:400; color:var(--mute); }
 
-  .switch { display:inline-flex; border:1px solid #4a4a4a; border-radius:999px; padding:3px; gap:2px; }
-  .switch button { font:inherit; font-size:11px; font-weight:600; letter-spacing:.04em; padding:7px 13px; border:0; border-radius:999px; background:transparent; color:#cfcfcf; cursor:pointer; }
-  .switch button[aria-pressed="true"] { background:#fff; color:#000; }
+  .switch { display:inline-flex; border:1px solid var(--line); border-radius:999px; padding:3px; gap:2px; background:#fafafa; }
+  .switch button { font:inherit; font-size:12px; font-weight:600; letter-spacing:.02em; padding:8px 16px; border:0; border-radius:999px; background:transparent; color:var(--mute); cursor:pointer; }
+  .switch button[aria-pressed="true"] { background:var(--ink); color:#fff; }
 
-  .status { display:inline-flex; align-items:center; gap:8px; font-size:10px; font-weight:600; letter-spacing:.12em; border:1px solid #4a4a4a; border-radius:999px; padding:7px 12px; white-space:nowrap; color:#e6e6e6; }
-  .status .dot { width:7px; height:7px; border-radius:50%; border:1.5px solid #e6e6e6; flex:none; }
-  .status.ready { border-color:#fff; }
-  .status.ready .dot { background:#fff; }
-  .status.loading .dot { animation:blink .9s ease-in-out infinite alternate; }
-  .status.error .dot { border-style:dashed; }
-  @keyframes blink { from { opacity:.15; } to { opacity:1; } }
+  /* status sits under the header, right aligned */
+  .statusbar { display:flex; justify-content:flex-end; padding:10px clamp(16px,5vw,64px); border-bottom:1px solid var(--line); }
+  .status { display:inline-flex; align-items:center; gap:8px; font-size:11px; font-weight:600; letter-spacing:.1em; border:1px solid var(--line); border-radius:999px; padding:7px 13px; color:var(--mute); background:#fafafa; }
+  .status .dot { width:8px; height:8px; border-radius:50%; background:#c4c4c4; flex:none; }
+  .status.ready { border-color:#cfe8d5; background:#f2fbf4; color:var(--ok); }
+  .status.ready .dot { background:var(--ok); }
+  .status.loading { border-color:#f3e0c2; background:#fdf7ec; color:var(--wait); }
+  .status.loading .dot { background:var(--wait); animation:blink .9s ease-in-out infinite alternate; }
+  .status.cloud { border-color:#d5defb; background:#f2f5fe; color:var(--cloud); }
+  .status.cloud .dot { background:var(--cloud); }
+  .status.error { border-color:#f0cdcd; background:#fdf2f2; color:var(--bad); }
+  .status.error .dot { background:var(--bad); }
+  @keyframes blink { from { opacity:.2; } to { opacity:1; } }
 
-  main { max-width:1060px; margin:0 auto; padding:clamp(28px,5vw,60px) clamp(16px,5vw,64px) 44px; }
+  main { max-width:1060px; margin:0 auto; padding:clamp(26px,5vw,58px) clamp(16px,5vw,64px) 44px; }
   h1 { font-size:clamp(32px,7vw,72px); line-height:.95; letter-spacing:-.065em; font-weight:650; margin:0 0 18px; }
-  .lede { font-size:clamp(15px,2.1vw,21px); line-height:1.4; max-width:760px; margin:0 0 14px; color:#222; }
-  .subheader { font-size:13px; line-height:1.65; color:var(--mute); max-width:780px; margin:0 0 28px; }
+  .lede { font-size:clamp(15px,2.1vw,21px); line-height:1.4; max-width:780px; margin:0 0 14px; color:#222; }
+  .subheader { font-size:13px; line-height:1.65; color:var(--mute); max-width:780px; margin:0 0 26px; }
   .subheader b { color:var(--ink); font-weight:600; }
 
   .panel { border:1px solid var(--ink); border-radius:16px; padding:22px; }
 
-  .viz { display:block; width:100%; height:auto; overflow:visible; margin-bottom:18px; }
+  .viz { display:block; width:100%; height:auto; overflow:visible; margin-bottom:16px; }
   .viz text { font:600 9px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.16em; fill:var(--mute); }
   .viz .rowline { stroke:var(--line); stroke-width:1; }
   .viz #wipe { animation:wipe 4.6s linear infinite; }
   .viz #scan { animation:scan 4.6s linear infinite; }
   @keyframes wipe { from { width:0; } to { width:720px; } }
   @keyframes scan { from { transform:translateX(0); } to { transform:translateX(720px); } }
+
+  /* progress sits above the File / Record live toggle */
+  .progress { margin:0 0 18px; }
+  .progress-meta { display:flex; justify-content:space-between; align-items:baseline; gap:16px; font-size:13px; font-weight:600; margin:0 0 7px; }
+  .track { height:7px; background:#f0f0f0; border-radius:999px; overflow:hidden; position:relative; }
+  #bar { height:100%; width:0%; background:var(--ink); border-radius:999px; transition:width .25s ease; }
+  .track.busy #bar { position:absolute; width:35%; animation:slide 1.1s ease-in-out infinite alternate; transition:none; }
+  @keyframes slide { from { left:0; } to { left:65%; } }
+  .progress-detail { font-size:11px; color:var(--mute); margin-top:7px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
 
   .modes { display:inline-flex; border:1px solid var(--ink); border-radius:999px; padding:4px; gap:4px; margin-bottom:16px; }
   .modes button { font:inherit; font-size:14px; font-weight:550; padding:8px 18px; border:0; border-radius:999px; background:transparent; color:var(--ink); cursor:pointer; }
@@ -89,14 +106,6 @@
   button.action:hover:not(:disabled) { transform:translateY(-2px); }
   button.action:disabled { opacity:.32; cursor:not-allowed; transform:none; }
   .hint { font-size:12px; color:var(--mute); margin:12px 0 0; line-height:1.6; }
-
-  .progress { margin-top:20px; }
-  .progress-meta { display:flex; justify-content:space-between; align-items:baseline; gap:16px; font-size:13px; font-weight:600; margin:0 0 7px; }
-  .track { height:7px; background:var(--line); border-radius:999px; overflow:hidden; position:relative; }
-  #bar { height:100%; width:0%; background:var(--ink); border-radius:999px; transition:width .25s ease; }
-  .track.busy #bar { position:absolute; width:35%; animation:slide 1.1s ease-in-out infinite alternate; transition:none; }
-  @keyframes slide { from { left:0; } to { left:65%; } }
-  .progress-detail { font-size:11px; color:var(--mute); margin-top:7px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
 
   .results { margin-top:24px; padding-top:24px; border-top:1px solid var(--line); }
   .hidden { display:none !important; }
@@ -115,14 +124,14 @@
   .dlcopy b { display:block; font-size:clamp(16px,2.6vw,22px); font-weight:650; letter-spacing:-.02em; line-height:1.15; }
   .dlcopy span { display:block; font-size:12px; color:var(--mute); margin-top:4px; }
 
-  .meter { height:7px; background:var(--line); border-radius:999px; overflow:hidden; margin-top:16px; }
+  .meter { height:7px; background:#f0f0f0; border-radius:999px; overflow:hidden; margin-top:16px; }
   #level { height:100%; width:0%; background:var(--ink); transition:width .08s linear; }
   .rec { font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.06em; color:var(--mute); font-variant-numeric:tabular-nums; }
-  .rec.on { color:var(--ink); }
+  .rec.on { color:var(--bad); }
 
   details.diag { margin-top:18px; border-top:1px solid var(--line); padding-top:14px; }
   details.diag summary { cursor:pointer; font-size:12px; font-weight:600; color:var(--mute); }
-  details.diag pre { margin:10px 0 0; max-height:180px; overflow:auto; background:#f7f7f7; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:11px; line-height:1.5; white-space:pre-wrap; }
+  details.diag pre { margin:10px 0 0; max-height:180px; overflow:auto; background:#fafafa; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:11px; line-height:1.5; white-space:pre-wrap; }
   details.diag .diagrow { display:flex; gap:10px; margin-top:8px; }
   details.diag button { font:inherit; font-size:11px; padding:5px 10px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
 
@@ -136,24 +145,25 @@
 <header>
   <div class="brand">
     <svg width="28" height="28" viewBox="0 0 100 100" role="img" aria-label="Suarify SpeechEnhance">
-      <rect width="100" height="100" rx="24" fill="#fff"></rect>
-      <path d="M68 34c-4-6-11-9-19-9-11 0-19 6-19 15 0 9 7 13 18 15 8 1 11 3 11 7 0 4-4 7-10 7-7 0-12-3-15-8l-9 6c4 8 13 12 24 12 12 0 21-6 21-17 0-9-7-14-19-16-7-1-10-3-10-6 0-3 3-5 8-5 5 0 9 2 12 6l7-7z" fill="#000"></path>
+      <rect width="100" height="100" rx="24" fill="#111"></rect>
+      <path d="M68 34c-4-6-11-9-19-9-11 0-19 6-19 15 0 9 7 13 18 15 8 1 11 3 11 7 0 4-4 7-10 7-7 0-12-3-15-8l-9 6c4 8 13 12 24 12 12 0 21-6 21-17 0-9-7-14-19-16-7-1-10-3-10-6 0-3 3-5 8-5 5 0 9 2 12 6l7-7z" fill="#fff"></path>
     </svg>
     <div class="mark">Speech<span>Enhance</span></div>
   </div>
-  <div class="headright">
-    <div class="switch" role="group" aria-label="Processing mode">
-      <button id="modeOffline" aria-pressed="true">Offline</button>
-      <button id="modeCloud" aria-pressed="false">Cloud</button>
-    </div>
-    <div class="status" id="status"><span class="dot"></span><span id="statusText">LOADING MODEL</span></div>
+  <div class="switch" role="group" aria-label="Processing mode">
+    <button id="modeOffline" aria-pressed="true">Offline</button>
+    <button id="modeCloud" aria-pressed="false">Cloud</button>
   </div>
 </header>
 
+<div class="statusbar">
+  <div class="status" id="status"><span class="dot"></span><span id="statusText">LOADING MODEL</span></div>
+</div>
+
 <main>
-  <h1>Restore the voice.<br>Keep it yours.</h1>
-  <p class="lede">Clean up audio for free with 100% privacy with Suarify Speech Enhance. Enhance Speech makes voice recordings sound as if they were recorded in a professional podcasting studio.</p>
-  <p class="subheader"><b>Offline</b> runs VoiceFixer on your own GPU, nothing leaves the device. <b>Cloud</b> sends the file to our server and needs no download, useful on browsers without WebGPU.</p>
+  <h1>Enhance the voice.<br>Restore the take.</h1>
+  <p class="lede">Clean up audio for free with 100% privacy with Suarify Speech Enhance. It removes background noise, room echo and clipping, then enhances clarity so voice recordings sound as if they were recorded in a professional podcasting studio.</p>
+  <p class="subheader"><b>Offline</b> runs the model on your own GPU, nothing leaves the device. <b>Cloud</b> sends the file to our server and needs no download, useful on browsers without WebGPU.</p>
 
   <section class="panel">
     <svg class="viz" id="viz" viewBox="0 0 720 200" preserveAspectRatio="none" role="img" aria-label="Animated comparison: a noisy recording restored to a clean waveform">
@@ -162,13 +172,19 @@
       </defs>
       <text x="0" y="10">BEFORE - NOISY / NARROW-BAND</text>
       <line class="rowline" x1="0" y1="64" x2="720" y2="64"></line>
-      <path id="noisyPath" fill="none" stroke="#000" stroke-width="1.5" opacity=".55" stroke-linejoin="round"></path>
+      <path id="noisyPath" fill="none" stroke="#111" stroke-width="1.5" opacity=".55" stroke-linejoin="round"></path>
       <text x="0" y="118">AFTER - RESTORED / 48 kHz</text>
       <line class="rowline" x1="0" y1="172" x2="720" y2="172"></line>
-      <path id="cleanGhost" fill="none" stroke="#000" stroke-width="1.5" opacity=".12" stroke-linejoin="round"></path>
-      <path id="cleanPath" fill="none" stroke="#000" stroke-width="2" clip-path="url(#reveal)" stroke-linejoin="round"></path>
-      <line id="scan" x1="0" y1="0" x2="0" y2="200" stroke="#000" stroke-width="1.5" opacity=".3"></line>
+      <path id="cleanGhost" fill="none" stroke="#111" stroke-width="1.5" opacity=".12" stroke-linejoin="round"></path>
+      <path id="cleanPath" fill="none" stroke="#111" stroke-width="2" clip-path="url(#reveal)" stroke-linejoin="round"></path>
+      <line id="scan" x1="0" y1="0" x2="0" y2="200" stroke="#111" stroke-width="1.5" opacity=".3"></line>
     </svg>
+
+    <div class="progress">
+      <div class="progress-meta"><span id="vizPhase">Loading model…</span><span id="vizPct">0%</span></div>
+      <div class="track" id="track"><div id="bar"></div></div>
+      <div class="progress-detail" id="vizDetail">Downloading the speech restoration model once, then it is cached</div>
+    </div>
 
     <div class="modes" role="tablist">
       <button id="modeFile" role="tab" aria-selected="true">File</button>
@@ -192,12 +208,6 @@
       </div>
       <div class="meter"><div id="level"></div></div>
       <p class="hint">Records from your microphone, then restores the whole take. Auto-stops at 10 minutes.</p>
-    </div>
-
-    <div class="progress">
-      <div class="progress-meta"><span id="vizPhase">Loading model…</span><span id="vizPct">0%</span></div>
-      <div class="track" id="track"><div id="bar"></div></div>
-      <div class="progress-detail" id="vizDetail">Downloading the speech restoration model once, then it is cached</div>
     </div>
 
     <div class="results hidden" id="players">
