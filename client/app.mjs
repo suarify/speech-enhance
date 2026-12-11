@@ -135,34 +135,43 @@ const revealPlayers = () => $('players').classList.remove('hidden')
 const hidePlayers = () => $('players').classList.add('hidden')
 
 /* ------------------------------------------------------------ audio output --- */
+/**
+ * Replace the <audio> node instead of mutating a reused one.
+ *
+ * Chrome can leave a media element silent (currentTime advances, no output)
+ * when `src` is assigned while its container is display:none, or after several
+ * blob swaps on the same element. A brand-new element each time avoids it.
+ */
+function mountAudio(id, samples) {
+  const old = $(id)
+  const el = document.createElement('audio')
+  el.id = id
+  el.controls = true
+  el.preload = 'auto'
+  el.playsInline = true
+  el.muted = false
+  el.volume = 1
+  el.src = URL.createObjectURL(new Blob([encodeWav(samples, RATE)], { type: 'audio/wav' }))
+  el.addEventListener('error', () => {
+    const e = el.error
+    $('vizPhase').textContent = 'Playback error'
+    $('vizDetail').textContent = `Audio error ${e ? e.code : '?'} on the ${id} player — reload and try again.`
+  })
+  old.replaceWith(el)
+  return el
+}
+
 function showBefore(samples) {
-  const a = $('before')
-  a.src = URL.createObjectURL(new Blob([encodeWav(samples, RATE)], { type: 'audio/wav' }))
-  a.muted = false
-  a.volume = 1
-  a.load()
+  mountAudio('before', samples)
 }
 
 function showAfter(samples, filename) {
-  const a = $('after')
-  a.src = URL.createObjectURL(new Blob([encodeWav(samples, RATE)], { type: 'audio/wav' }))
-  a.muted = false
-  a.volume = 1
-  a.load()
+  const a = mountAudio('after', samples)
   const link = $('dlLink')
   link.href = a.src
   link.setAttribute('download', filename)
   link.title = `Download ${filename}`
   $('dlMeta').textContent = `${filename} · ${(samples.length / RATE).toFixed(2)} s · 48 kHz mono WAV`
-}
-
-// Surface decoder problems instead of showing a silent player.
-for (const id of ['before', 'after']) {
-  $(id).addEventListener('error', () => {
-    const e = $(id).error
-    $('vizPhase').textContent = 'Playback error'
-    $('vizDetail').textContent = `Audio error ${e ? e.code : '?'} on the ${id} player — reload and try again.`
-  })
 }
 
 /* --------------------------------------------------------------- enhancing --- */
@@ -194,9 +203,11 @@ async function enhanceBuffer(x, label, filename) {
   const outPeak = peakOf(y)
   if (outPeak < 1e-3) throw new Error('The model returned silence. Reload the page and try again.')
 
+  // Reveal the container BEFORE assigning src: a media element created inside a
+  // display:none subtree can end up silent in Chrome.
+  revealPlayers()
   showBefore(x)
   showAfter(y, filename)
-  revealPlayers()
   $('vizPhase').textContent = 'Done'
   $('vizPct').textContent = '100%'
   $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · peak ${outPeak.toFixed(2)}`
@@ -392,9 +403,9 @@ async function stopRecording() {
     await enhanceBuffer(x, `Recording · ${seconds.toFixed(1)} s`, 'recording-enhanced.wav')
   } catch (err) {
     // Never lose a take: keep the raw recording available.
+    revealPlayers()
     showBefore(x)
     showAfter(x, 'recording-raw.wav')
-    revealPlayers()
     $('vizPhase').textContent = 'Enhancement failed'
     $('vizDetail').textContent = `${err.message} — raw recording kept, use the download button.`
     console.error(err)
