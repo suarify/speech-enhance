@@ -1,0 +1,15 @@
+[Unit]
+Description=SpeechEnhance API (VoiceFixer ONNX)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/voicefixer
+ExecStart=/opt/voicefixer/.venv/bin/python /opt/voicefixer/server/py/server.py 8199 --api-only
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
