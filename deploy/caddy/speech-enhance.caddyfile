@@ -1,0 +1,23 @@
+speech-enhance.suarify.my:443 {
+    tls {
+        issuer acme
+    }
+    encode gzip
+    handle /weights/* {
+        header Content-Type application/octet-stream
+        header Cache-Control "public, max-age=31536000, immutable"
+        root * /opt/voicefixer/dist
+        file_server
+    }
+    handle /vendor/* {
+        header Cache-Control "public, max-age=31536000, immutable"
+        root * /opt/voicefixer/dist
+        file_server
+    }
+    root * /opt/voicefixer/dist
+    file_server
+}
+
+speech-enhance.suarify.my:80 {
+    redir https://speech-enhance.suarify.my{uri} permanent
+}
