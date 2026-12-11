@@ -8,7 +8,7 @@ export const DEFAULT_ASSET_BASE = 'https://cdn.katana.video/carrot/enhance/v/0.1
 export const GRAPH_FILE = 'chunk_3s_w16.onnx'
 export const WEIGHTS_FILE = 'chunk_3s_w16_weights.bin'
 
-/** WebGPU present AND an adapter obtainable — the real requirement. */
+/** WebGPU present AND an adapter obtainable - the real requirement. */
 export async function enhanceSupported() {
   const gpu = typeof navigator !== 'undefined' ? navigator.gpu : undefined
   if (!gpu) return false

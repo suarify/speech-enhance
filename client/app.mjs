@@ -99,7 +99,7 @@ function ensureModel() {
     $('vizPhase').textContent = 'Ready'
     $('vizPct').textContent = '100%'
     $('bar').style.width = '100%'
-    $('vizDetail').textContent = 'Model cached on this device — nothing is uploaded'
+    $('vizDetail').textContent = 'Model cached on this device - nothing is uploaded'
     enableButtons()
   }).catch((err) => {
     setStatus('error', 'MODEL ERROR')
@@ -155,7 +155,7 @@ function mountAudio(id, samples) {
   el.addEventListener('error', () => {
     const e = el.error
     $('vizPhase').textContent = 'Playback error'
-    $('vizDetail').textContent = `Audio error ${e ? e.code : '?'} on the ${id} player — reload and try again.`
+    $('vizDetail').textContent = `Audio error ${e ? e.code : '?'} on the ${id} player - reload and try again.`
   })
   old.replaceWith(el)
   return el
@@ -176,7 +176,7 @@ function showAfter(samples, filename) {
 
 /* --------------------------------------------------------------- enhancing --- */
 async function enhanceBuffer(x, label, filename) {
-  if (!x.length) throw new Error('Nothing to enhance — the input was empty.')
+  if (!x.length) throw new Error('Nothing to enhance - the input was empty.')
   await ensureModel()
 
   $('vizPhase').textContent = 'Enhancing speech'
@@ -359,7 +359,7 @@ async function startRecording() {
     $('recTime').classList.add('on')
     $('recTime').textContent = '00:00'
     $('vizPhase').textContent = 'Recording'
-    $('vizDetail').textContent = 'Speak now — press Stop when you are done'
+    $('vizDetail').textContent = 'Speak now - press Stop when you are done'
     $('bar').style.width = '0%'
     $('vizPct').textContent = 'REC'
 
@@ -413,7 +413,7 @@ async function stopRecording() {
 
   if (total < RATE * 0.3) {
     $('vizPhase').textContent = 'Recording too short'
-    $('vizDetail').textContent = `Captured ${seconds.toFixed(1)} s — record at least half a second.`
+    $('vizDetail').textContent = `Captured ${seconds.toFixed(1)} s - record at least half a second.`
     return
   }
 
@@ -427,7 +427,7 @@ async function stopRecording() {
     showBefore(x)
     showAfter(x, 'recording-raw.wav')
     $('vizPhase').textContent = 'Enhancement failed'
-    $('vizDetail').textContent = `${err.message} — raw recording kept, use the download button.`
+    $('vizDetail').textContent = `${err.message} - raw recording kept, use the download button.`
     console.error(err)
   } finally {
     busy = false
@@ -449,7 +449,7 @@ function selectMode(live) {
   if (!recording) {
     $('vizPhase').textContent = modelReady ? 'Ready' : $('vizPhase').textContent
     $('vizDetail').textContent = modelReady
-      ? 'Model cached on this device — nothing is uploaded'
+      ? 'Model cached on this device - nothing is uploaded'
       : $('vizDetail').textContent
   }
 }

@@ -46,7 +46,7 @@ On Windows, double-click `start.bat` to launch the server and open the page. The
 is one page with a header status indicator; the model starts loading as soon as
 the page opens:
 
-- `/` — the app (needs WebGPU); redirects to `/client/index.html`
+- `/` - the app (needs WebGPU); redirects to `/client/index.html`
 - Live microphone mode is parked in `client/live-mode.mjs` (not loaded by the page)
 
 ```js
@@ -75,7 +75,7 @@ CDN rather than bundling it; pass `ortUrl` to self-host the same file, and
 ## Use in Node
 
 Node needs `onnxruntime-node` (`npm install`) and a Node version with the
-`node:` built-in prefix (>= 18, recommended 20+), on a **64-bit** platform —
+`node:` built-in prefix (>= 18, recommended 20+), on a **64-bit** platform -
 `onnxruntime-node` does not ship a 32-bit Windows binary. (This workspace's
 Node is ia32, so the Node inference path is validated by code/API checks but
 cannot run locally; the Python server provides the same API.)
@@ -121,7 +121,7 @@ loaded by the page. Import `startLive`/`stopLive` and render the `#start`,
 **Headphones required** (feedback), and expect ~3.5 s of delay: it is a lookahead
 filter, not a call denoiser.
 
-For sub-100 ms live denoising you need a causal model — DeepFilterNet — not
+For sub-100 ms live denoising you need a causal model - DeepFilterNet - not
 VoiceFixer.
 
 ## DeepFilterNet 2/3 backend
@@ -148,7 +148,7 @@ Measured on the Sean sample (`python scripts/compare-backends.py`):
 
 | Backend | Peak | RMS | Centroid | >6 kHz energy | Infer 2.25 s |
 | --- | --- | --- | --- | --- | --- |
-| degraded (input) | 1.00 | −15.1 dB | 3195 Hz | 2.74% | — |
+| degraded (input) | 1.00 | −15.1 dB | 3195 Hz | 2.74% | - |
 | VoiceFixer batch | 0.93 | −17.2 dB | 1488 Hz | 0.02% | 4.5 s |
 | VoiceFixer stream | 0.93 | −17.2 dB | 1488 Hz | 0.02% | 3.3 s |
 | DeepFilterNet2 | 0.99 | −16.5 dB | 1189 Hz | 0.00% | 0.17 s |

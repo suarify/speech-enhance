@@ -1,5 +1,5 @@
 /**
- * Live microphone filter — PARKED, not loaded by the page.
+ * Live microphone filter - PARKED, not loaded by the page.
  *
  * The "Live audio" tab was hidden on request (2026-12-11). The implementation
  * is kept here so it can be re-enabled later by importing this module and
