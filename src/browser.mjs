@@ -1,4 +1,4 @@
-/** Browser entry point: VoiceFixer on onnxruntime-web's WebGPU EP. */
+/** Browser entry point: VoiceFixer on ONNX Runtime Web (WebGPU, or CPU/WASM). */
 import { createEnhanceAPI, peakOf, ENHANCE_DELAY } from './enhance-core.mjs'
 
 export const ORT_VERSION = '1.23.2'
@@ -8,11 +8,30 @@ export const DEFAULT_ASSET_BASE = 'https://cdn.katana.video/carrot/enhance/v/0.1
 export const GRAPH_FILE = 'chunk_3s_w16.onnx'
 export const WEIGHTS_FILE = 'chunk_3s_w16_weights.bin'
 
-/** WebGPU present AND an adapter obtainable - the real requirement. */
-export async function enhanceSupported() {
+/** WebGPU present AND an adapter obtainable. */
+export async function hasWebGPU() {
   const gpu = typeof navigator !== 'undefined' ? navigator.gpu : undefined
   if (!gpu) return false
   try { return !!(await gpu.requestAdapter()) } catch { return false }
+}
+
+/**
+ * Can this browser run the model at all? WebGPU is fast; the WASM backend is a
+ * slow but working fallback (minutes per minute of audio).
+ */
+export async function enhanceSupported() {
+  if (await hasWebGPU()) return true
+  return typeof WebAssembly !== 'undefined'
+}
+
+/** Which backend will be used: 'webgpu' or 'wasm'. */
+export async function preferredBackend() {
+  if (typeof location !== 'undefined') {
+    const forced = new URLSearchParams(location.search).get('ep')
+    if (forced === 'wasm') return 'wasm'
+    if (forced === 'webgpu') return 'webgpu'
+  }
+  return (await hasWebGPU()) ? 'webgpu' : 'wasm'
 }
 
 async function loadBytes(opts = {}) {
@@ -72,26 +91,40 @@ async function loadBytes(opts = {}) {
 }
 
 async function createSession(bytes, opts = {}) {
-  if (!(await enhanceSupported())) {
-    throw new Error('Voice enhancement needs WebGPU, which this browser or device does not provide')
+  const backend = opts.backend ?? await preferredBackend()
+  if (backend === 'webgpu' && !(await hasWebGPU())) {
+    throw new Error('WebGPU requested but no adapter is available')
   }
-  opts.onPhase?.('Preparing WebGPU session')
+
+  opts.onPhase?.(backend === 'webgpu' ? 'Preparing WebGPU session' : 'Preparing CPU session')
   const ort = await import(/* @vite-ignore */ opts.ortUrl ?? DEFAULT_ORT_URL)
+
+  if (backend === 'wasm') {
+    // Single-threaded fallback keeps it working without cross-origin isolation.
+    try {
+      ort.env.wasm.numThreads = 1
+      ort.env.wasm.simd = true
+    } catch { /* older builds */ }
+  }
+
   const session = await ort.InferenceSession.create(bytes.graph, {
-    executionProviders: ['webgpu'],
+    executionProviders: [backend],
     graphOptimizationLevel: 'all',
     externalData: [{ path: WEIGHTS_FILE, data: bytes.weights }],
     preferredOutputLocation: 'cpu',
     logSeverityLevel: 3,
   })
+
   let queue = Promise.resolve()
   const runOnce = async (x) => {
     const out = await session.run({ wav: new ort.Tensor('float32', x, [1, x.length]) })
     return new Float32Array(out.audio.data)
   }
-  // First run autotunes; pay that cost on silence before real audio.
+
+  // First run autotunes (WebGPU) or JIT-compiles (WASM); pay it on silence.
   opts.onPhase?.('Warming up model')
   await runOnce(new Float32Array(132300))
+
   return {
     run(x) {
       const p = queue.then(() => runOnce(x))

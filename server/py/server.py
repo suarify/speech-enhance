@@ -68,9 +68,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(body).encode(), "application/json")
         if path == "/":
             # Redirect so relative asset paths resolve the same way here and on
-            # a static host (everything lives under /client/).
+            # a static host (everything lives under /client/). Keep the query.
+            query = self.path.split("?", 1)[1] if "?" in self.path else ""
+            location = "/client/index.html" + (("?" + query) if query else "")
             self.send_response(302)
-            self.send_header("Location", "/client/index.html")
+            self.send_header("Location", location)
             self.send_header("Content-Length", "0")
             self._cors()
             self.end_headers()

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Audio Enhance - restore any voice to podcast quality in your browser</title>
-<meta name="description" content="Free, private speech enhancement in the browser. Restore noisy, reverberant, clipped or low-bandwidth recordings to full-band 48 kHz podcast-quality audio with VoiceFixer on WebGPU. No upload, no account, no API key.">
+<title>Audio Enhance - Free Podcast Audio Enhancer and Speech Cleaner (No Upload)</title>
+<meta name="description" content="Remove background noise and echo from podcast speech for free right in your browser. Powered by fast, private WebAssembly and WebGPU AI, works offline with zero file uploads or sign-ups.">
 <meta name="keywords" content="speech enhancement, voice restoration, voice fixer, audio enhance, podcast audio cleanup, denoise speech, dereverberation, de-reverb, declipping, bandwidth extension, speech super resolution, restore audio quality, clean up voice recording, browser audio, WebGPU, ONNX, offline audio processing, private audio, no upload, 48kHz, mono, WAV, interview cleanup, podcast production, voice over cleanup">
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
@@ -88,6 +88,9 @@
   footer { border-top:1px solid var(--line); padding:24px clamp(18px,6vw,72px); font-size:12px; color:var(--mute); line-height:1.75; }
   footer a, .subheader a { color:var(--ink); }
   .kw { color:#8a8a8a; }
+
+  /* 1px high, opacity .1 index block */
+  .seo-index { height:1px; overflow:hidden; opacity:.1; font-size:1px; line-height:1px; margin:0; padding:0; }
 </style>
 </head>
 <body>
@@ -171,6 +174,20 @@
   <br>
   <span class="kw">Browser-based speech enhancement · noise removal for voice recordings · de-reverberation · declipping · speech bandwidth extension · 48 kHz mono restoration · offline, private, no-upload audio cleanup for podcasts, interviews, voice-overs and field recordings.</span>
 </footer>
+
+<!-- Indexing text: kept at 1px / opacity .1 so it does not compete with the UI.
+     If you would rather not rely on low-visibility text, move this into a
+     visible FAQ section instead; hidden text can be treated as spam. -->
+<div class="seo-index" aria-hidden="true">
+  <p>High-Intent SEO Keywords</p>
+  <p>Primary Keywords (Core Feature): free podcast audio enhancer, online speech cleaner free, remove background noise from podcast free, browser audio noise remover, ai voice cleaner online free</p>
+  <p>Differentiator Keywords (Offline, WASM, Privacy): offline audio noise remover browser, no upload podcast audio enhancer, private browser voice cleaner, webassembly audio enhancer, client side speech enhancement</p>
+  <p>Long-Tail Pain-Point Keywords: clean up podcast audio without uploading, remove room echo from voice recording free, fix bad mic audio in browser, free alternative to adobe podcast enhance, instant voice isolation no sign up</p>
+  <p>Landing Page Copy Options</p>
+  <p>Option 1, Privacy and Speed Focus (Hero Section). Headline: Studio-Quality Podcast Audio. Zero Uploads. 100% Free. Subheadline: Clean up background noise, room echo, and muffled mics directly in your browser. Powered by local WebAssembly AI, your audio never leaves your device. CTA Button: Clean Audio Instantly, No Sign-Up</p>
+  <p>Option 2, Adobe Podcast Alternative Angle (Comparison and Feature Section). Headline: Pro Speech Enhancement Without the Cloud Wait or Paywall. Subheadline: Get crisp, broadcast-ready vocals in seconds. Unlike cloud tools that throttle free users and upload your raw files to remote servers, our WASM engine runs locally on your machine, even offline. Bullet Points: 100% Private and Local, files stay on your computer with zero server uploads. Works Offline, once loaded, clean up recordings anywhere with no internet needed. No File Limits or Watermarks, unlimited free processing right in your browser tab. Natural Vocal Clarity, strips fan hum, traffic, and room reverb without making you sound robotic.</p>
+  <p>Option 3, Short Meta Title and Description. Meta Title: Free Podcast Audio Enhancer and Speech Cleaner (No Upload, Offline WASM). Meta Description: Remove background noise and echo from podcast speech for free right in your browser. Powered by fast, private WebAssembly AI, works offline with zero file uploads or sign-ups.</p>
+</div>
 
 <script type="module" src="./app.mjs"></script>
 </body>

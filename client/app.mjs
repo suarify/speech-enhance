@@ -1,4 +1,4 @@
-import { createEnhancer, enhanceSupported, prepareEnhance, peakOf } from '../src/browser.mjs'
+import { createEnhancer, enhanceSupported, prepareEnhance, peakOf, preferredBackend } from '../src/browser.mjs'
 import { decodeWav, encodeWav } from '../src/wav.mjs'
 import { resampleAt } from '../src/resample.mjs'
 import { CONFIG } from './config.mjs'
@@ -90,16 +90,19 @@ function ensureModel() {
   modelPromise = prepareEnhance({
     ortUrl: CONFIG.ortUrl ?? undefined,
     assetBase: CONFIG.assetBase ?? undefined,
+    backend,
     onPhase: (t) => { $('vizPhase').textContent = t },
     onProgress: (done, total) => progress(done, total, 'bytes'),
   }).then(() => {
     modelReady = true
-    setStatus('ready', 'MODEL READY')
+    setStatus('ready', backend === 'webgpu' ? 'MODEL READY · WEBGPU' : 'MODEL READY · CPU')
     $('viz').classList.add('ready')
     $('vizPhase').textContent = 'Ready'
     $('vizPct').textContent = '100%'
     $('bar').style.width = '100%'
-    $('vizDetail').textContent = 'Model cached on this device - nothing is uploaded'
+    $('vizDetail').textContent = backend === 'webgpu'
+      ? 'Model cached on this device. Nothing is uploaded.'
+      : 'CPU backend: works everywhere, but much slower than WebGPU.'
     enableButtons()
   }).catch((err) => {
     setStatus('error', 'MODEL ERROR')
@@ -113,6 +116,7 @@ function ensureModel() {
 
 /* ------------------------------------------------------------- capability --- */
 const canRun = await enhanceSupported()
+const backend = canRun ? await preferredBackend() : 'wasm'
 
 function enableButtons() {
   const on = canRun && modelReady
@@ -122,10 +126,14 @@ function enableButtons() {
 }
 
 if (!canRun) {
-  setStatus('error', 'WEBGPU UNAVAILABLE')
-  $('vizPhase').textContent = 'This browser has no WebGPU'
-  $('vizDetail').textContent = 'Use Chrome or Edge 113+ on a device with a GPU adapter.'
+  setStatus('error', 'UNSUPPORTED BROWSER')
+  $('vizPhase').textContent = 'This browser cannot run the model'
+  $('vizDetail').textContent = 'Use Chrome or Edge 113+, or any browser with WebAssembly.'
 } else {
+  if (backend === 'wasm') {
+    $('vizPhase').textContent = 'Loading model (CPU mode, slow)'
+    $('vizDetail').textContent = 'No WebGPU here, using the CPU backend. Expect minutes per minute of audio.'
+  }
   ensureModel().catch(() => {})
 }
 enableButtons()
@@ -175,15 +183,33 @@ function showAfter(samples, filename) {
 }
 
 /* --------------------------------------------------------------- enhancing --- */
+/**
+ * Peak-normalise a clip so both BEFORE and AFTER play back at a usable level.
+ */
+function normalizeForPlayback(samples, target = 0.9) {
+  const peak = peakOf(samples)
+  if (!(peak > 1e-6)) return { samples, gain: 1 }
+  const gain = target / peak
+  if (gain > 0.98 && gain < 1.02) return { samples, gain: 1 }
+  const out = new Float32Array(samples.length)
+  for (let i = 0; i < samples.length; i++) {
+    const v = samples[i] * gain
+    out[i] = v > 1 ? 1 : v < -1 ? -1 : v
+  }
+  return { samples: out, gain }
+}
+
 async function enhanceBuffer(x, label, filename) {
-  if (!x.length) throw new Error('Nothing to enhance - the input was empty.')
+  if (!x.length) throw new Error('Nothing to enhance, the input was empty.')
   await ensureModel()
+  if (peakOf(x) < 1e-3) throw new Error('That input is silent, so there is nothing to restore.')
 
   $('vizPhase').textContent = 'Enhancing speech'
   const enhancer = await createEnhancer({
     peak: peakOf(x),
     ortUrl: CONFIG.ortUrl ?? undefined,
     assetBase: CONFIG.assetBase ?? undefined,
+    backend,
   })
   const pieces = []
   const step = Math.round(0.25 * RATE)
@@ -200,26 +226,21 @@ async function enhanceBuffer(x, label, filename) {
   for (const p of pieces) { y.set(p, off); off += p.length }
 
   if (y.length < RATE * 0.1) throw new Error(`Output was too short (${y.length} samples).`)
-  let outPeak = peakOf(y)
-  if (outPeak < 1e-3) throw new Error('The model returned silence. Reload the page and try again.')
+  if (peakOf(y) < 1e-3) throw new Error('The model returned silence. Reload the page and try again.')
 
-  // A very quiet result reads as "no sound". Lift it so it is audible.
-  let note = ''
-  if (outPeak < 0.1) {
-    const k = 0.9 / outPeak
-    for (let i = 0; i < y.length; i++) y[i] *= k
-    outPeak = peakOf(y)
-    note = ' (level lifted)'
-  }
+  // Normalise both clips to the same peak so A/B is fair and both are audible.
+  const before = normalizeForPlayback(x)
+  const after = normalizeForPlayback(y)
 
   // Reveal the container BEFORE assigning src: a media element created inside a
   // display:none subtree can end up silent in Chrome.
   revealPlayers()
-  showBefore(x)
-  showAfter(y, filename)
+  showBefore(before.samples)
+  showAfter(after.samples, filename)
   $('vizPhase').textContent = 'Done'
   $('vizPct').textContent = '100%'
-  $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · peak ${outPeak.toFixed(2)}${note}`
+  const peak = peakOf(after.samples).toFixed(2)
+  $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · peak ${peak}`
 }
 
 /* ---------------------------------------------------------------- file mode --- */
