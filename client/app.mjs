@@ -122,20 +122,25 @@ function ensureModel() {
     onProgress: (done, total) => progress(done, total, 'bytes'),
   }).then(() => {
     modelReady = true
-    setStatus('ready', backend === 'webgpu' ? 'MODEL READY · WEBGPU' : 'MODEL READY · CPU')
-    $('viz').classList.add('hidden')
-    $('vizPhase').textContent = 'Ready'
-    $('vizPct').textContent = '100%'
-    $('bar').style.width = '100%'
-    $('vizDetail').textContent = backend === 'webgpu'
-      ? 'Model cached on this device. Nothing is uploaded.'
-      : 'CPU backend: works everywhere, but much slower than WebGPU.'
+    // Never overwrite the cloud UI when the user switched modes while loading.
+    if (procMode === 'offline') {
+      setStatus('ready', backend === 'webgpu' ? 'MODEL READY · WEBGPU' : 'MODEL READY · CPU')
+      $('viz').classList.add('hidden')
+      $('vizPhase').textContent = 'Ready'
+      $('vizPct').textContent = '100%'
+      $('bar').style.width = '100%'
+      $('vizDetail').textContent = backend === 'webgpu'
+        ? 'Model cached on this device. Nothing is uploaded.'
+        : 'CPU backend: works everywhere, but much slower than WebGPU.'
+    }
     log(`model ready, backend=${backend}`)
     enableButtons()
   }).catch((err) => {
-    setStatus('error', 'MODEL ERROR')
-    $('vizPhase').textContent = 'Model failed to load'
-    $('vizDetail').textContent = err.message
+    if (procMode === 'offline') {
+      setStatus('error', 'MODEL ERROR')
+      $('vizPhase').textContent = 'Model failed to load'
+      $('vizDetail').textContent = err.message
+    }
     log(`model error: ${err.message}`)
     modelPromise = null
     throw err
