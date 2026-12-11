@@ -361,8 +361,7 @@ function setMode(mode) {
   if (wasPlaying) { stopSource(); player.playing = false; cancelAnimationFrame(player.raf) }
   player.mode = mode
   player.offset = Math.min(pos, Math.max(0, player.duration - 0.01))
-  $('mNormal').setAttribute('aria-pressed', String(mode === 'normal'))
-  $('mEnhanced').setAttribute('aria-pressed', String(mode === 'enhanced'))
+  $('enhToggle').setAttribute('aria-checked', String(mode === 'enhanced'))
   draw()
   if (wasPlaying) start()
 }
@@ -398,8 +397,7 @@ function setResult(beforeSamples, afterSamples, filename) {
   player.offset = 0
   player.playing = false
   player.mode = 'normal'
-  $('mNormal').setAttribute('aria-pressed', 'true')
-  $('mEnhanced').setAttribute('aria-pressed', 'false')
+  $('enhToggle').setAttribute('aria-checked', 'false')
 
   const link = $('dlLink')
   link.href = URL.createObjectURL(new Blob([encodeWav(after, RATE)], { type: 'audio/wav' }))
@@ -413,8 +411,7 @@ function setResult(beforeSamples, afterSamples, filename) {
 }
 
 $('playBtn').onclick = () => (player.playing ? pause() : start())
-$('mNormal').onclick = () => setMode('normal')
-$('mEnhanced').onclick = () => setMode('enhanced')
+$('enhToggle').onclick = () => setMode(player.mode === 'enhanced' ? 'normal' : 'enhanced')
 $('wave').onclick = (e) => {
   const r = e.currentTarget.getBoundingClientRect()
   seek(((e.clientX - r.left) / r.width) * player.duration)
