@@ -36,6 +36,13 @@
   .subheader b { color:var(--ink); font-weight:600; }
 
   .panel { border:1px solid var(--ink); border-radius:16px; padding:24px; }
+  .modes { display:inline-flex; border:1px solid var(--ink); border-radius:999px; padding:4px; gap:4px; margin-bottom:18px; }
+  .modes button { font:inherit; font-size:15px; font-weight:550; padding:10px 22px; border:0; border-radius:999px; background:transparent; color:var(--ink); cursor:pointer; }
+  .modes button[aria-selected="true"] { background:var(--ink); color:var(--paper); }
+  .rec { font:600 15px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.06em; color:var(--mute); font-variant-numeric:tabular-nums; }
+  .rec.on { color:var(--ink); }
+  .meter { height:8px; background:var(--line); border-radius:999px; overflow:hidden; margin-top:20px; }
+  #level { height:100%; width:0%; background:var(--ink); transition:width .08s linear; }
   .viz-wrap { margin:-4px 0 22px; }
   .viz { display:block; width:100%; height:auto; overflow:visible; }
   .viz text { font:600 9px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.16em; fill:var(--mute); }
@@ -106,12 +113,27 @@
       <div class="viz-detail" id="vizDetail">Downloading the speech restoration model once, then it is cached</div>
     </div>
 
+    <div class="modes" role="tablist">
+      <button id="modeFile" role="tab" aria-selected="true">File</button>
+      <button id="modeLive" role="tab" aria-selected="false">Record live</button>
+    </div>
+
     <div class="row">
       <button class="action" id="pick" disabled>Choose an audio file</button>
       <button class="action ghost small" id="sample" disabled>Load sample audio to test</button>
       <input id="file" type="file" accept="audio/*" hidden>
     </div>
-    <p class="hint">WAV or anything Chrome can decode. Output is 48 kHz mono WAV, ready for a podcast editor.</p>
+    <p class="hint" id="fileHint">WAV or anything Chrome can decode. Output is 48 kHz mono WAV, ready for a podcast editor.</p>
+
+    <div id="recordPane" class="hidden">
+      <div class="row">
+        <button class="action" id="start" disabled>Start recording</button>
+        <button class="action ghost" id="stop" disabled>Stop &amp; enhance</button>
+        <span class="rec" id="recTime">00:00</span>
+      </div>
+      <div class="meter"><div id="level"></div></div>
+      <p class="hint">Records from your microphone, then restores the whole take. Keep this tab in front while recording; it stops and enhances automatically at 10 minutes.</p>
+    </div>
   </section>
 
   <section class="players hidden" id="players">

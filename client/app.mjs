@@ -4,6 +4,7 @@ import { resampleAt } from '../src/resample.mjs'
 import { CONFIG } from './config.mjs'
 
 const RATE = 48000
+const MAX_RECORD_SECONDS = 600
 const $ = (id) => document.getElementById(id)
 
 /* ------------------------------------------------------------ status pill --- */
@@ -34,9 +35,7 @@ function envelope(n) {
   while (i < n) {
     const burst = 10 + Math.floor(r() * 26)
     const gap = 3 + Math.floor(r() * 9)
-    for (let k = 0; k < burst && i < n; k++, i++) {
-      out[i] = Math.sin((Math.PI * k) / burst) * (0.55 + 0.45 * r())
-    }
+    for (let k = 0; k < burst && i < n; k++, i++) out[i] = Math.sin((Math.PI * k) / burst) * (0.55 + 0.45 * r())
     i += gap
   }
   return out
@@ -65,6 +64,15 @@ drawViz()
 /* ------------------------------------------------------------------ model --- */
 let modelReady = false
 let modelPromise = null
+
+/* Record state is declared here because enableButtons() reads it. */
+let recording = false
+let recCtx = null
+let recNode = null
+let recMic = null
+let recChunks = []
+let recSamples = 0
+let recRaf = 0
 
 function progress(done, total, unit) {
   const pct = total > 0 ? Math.min(100, (done / total) * 100) : 0
@@ -104,23 +112,29 @@ function ensureModel() {
 }
 
 /* ------------------------------------------------------------- capability --- */
-const enableButtons = () => {
-  $('pick').disabled = !(canRun && modelReady)
-  $('sample').disabled = !(canRun && modelReady)
+const canRun = await enhanceSupported()
+
+function enableButtons() {
+  const on = canRun && modelReady
+  $('pick').disabled = !on
+  $('sample').disabled = !on
+  $('start').disabled = !on || recording
 }
 
-const canRun = await enhanceSupported()
 if (!canRun) {
   setStatus('error', 'WEBGPU UNAVAILABLE')
   $('vizPhase').textContent = 'This browser has no WebGPU'
   $('vizDetail').textContent = 'Use Chrome or Edge 113+ on a device with a GPU adapter.'
 } else {
-  // Start loading immediately on page load; no user gesture is needed.
   ensureModel().catch(() => {})
 }
 enableButtons()
 
-/* ------------------------------------------------------------ file mode --- */
+/* ------------------------------------------------------------------- views --- */
+const revealPlayers = () => $('players').classList.remove('hidden')
+const hidePlayers = () => $('players').classList.add('hidden')
+
+/* ------------------------------------------------------------ audio output --- */
 function showBefore(samples) {
   const a = $('before')
   a.src = URL.createObjectURL(new Blob([encodeWav(samples, RATE)], { type: 'audio/wav' }))
@@ -129,7 +143,7 @@ function showBefore(samples) {
   a.load()
 }
 
-function showAfter(samples) {
+function showAfter(samples, filename) {
   const a = $('after')
   a.src = URL.createObjectURL(new Blob([encodeWav(samples, RATE)], { type: 'audio/wav' }))
   a.muted = false
@@ -137,9 +151,48 @@ function showAfter(samples) {
   a.load()
   const link = $('dlLink')
   link.href = a.src
-  link.setAttribute('download', 'audio-enhanced.wav')
+  link.setAttribute('download', filename)
+  link.title = `Download ${filename}`
 }
 
+/* --------------------------------------------------------------- enhancing --- */
+async function enhanceBuffer(x, label, filename) {
+  if (!x.length) throw new Error('Nothing to enhance — the input was empty.')
+  await ensureModel()
+
+  $('vizPhase').textContent = 'Enhancing speech'
+  const enhancer = await createEnhancer({
+    peak: peakOf(x),
+    ortUrl: CONFIG.ortUrl ?? undefined,
+    assetBase: CONFIG.assetBase ?? undefined,
+  })
+  const pieces = []
+  const step = Math.round(0.25 * RATE)
+  for (let i = 0; i < x.length; i += step) {
+    const out = await enhancer.push(x.subarray(i, Math.min(i + step, x.length)))
+    if (out.length) pieces.push(out)
+    progress(Math.min(i + step, x.length), x.length, 'samples')
+  }
+  const tail = await enhancer.flush()
+  if (tail.length) pieces.push(tail)
+
+  const y = new Float32Array(pieces.reduce((n, p) => n + p.length, 0))
+  let off = 0
+  for (const p of pieces) { y.set(p, off); off += p.length }
+
+  if (y.length < RATE * 0.1) throw new Error(`Output was too short (${y.length} samples).`)
+  const outPeak = peakOf(y)
+  if (outPeak < 1e-3) throw new Error('The model returned silence. Reload the page and try again.')
+
+  showBefore(x)
+  showAfter(y, filename)
+  revealPlayers()
+  $('vizPhase').textContent = 'Done'
+  $('vizPct').textContent = '100%'
+  $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · peak ${outPeak.toFixed(2)}`
+}
+
+/* ---------------------------------------------------------------- file mode --- */
 async function to48k(bytes) {
   let audio, sr
   try {
@@ -160,48 +213,13 @@ let busy = false
 async function runFile(bytes, label) {
   if (busy) return
   busy = true
-  $('players').classList.add('hidden')
-  $('pick').disabled = true
-  $('sample').disabled = true
+  hidePlayers()
+  enableButtons()
   try {
     $('vizPhase').textContent = 'Decoding audio'
     $('vizDetail').textContent = label
     const x = await to48k(bytes)
-    if (!x.length) throw new Error('That file decoded to no audio.')
-
-    await ensureModel()
-
-    $('vizPhase').textContent = 'Enhancing speech'
-    const enhancer = await createEnhancer({
-      peak: peakOf(x),
-      ortUrl: CONFIG.ortUrl ?? undefined,
-      assetBase: CONFIG.assetBase ?? undefined,
-    })
-    const pieces = []
-    const step = Math.round(0.25 * RATE)
-    for (let i = 0; i < x.length; i += step) {
-      const out = await enhancer.push(x.subarray(i, Math.min(i + step, x.length)))
-      if (out.length) pieces.push(out)
-      progress(Math.min(i + step, x.length), x.length, 'samples')
-    }
-    const tail = await enhancer.flush()
-    if (tail.length) pieces.push(tail)
-
-    const y = new Float32Array(pieces.reduce((n, p) => n + p.length, 0))
-    let off = 0
-    for (const p of pieces) { y.set(p, off); off += p.length }
-
-    // Never hand back a silent file.
-    const outPeak = peakOf(y)
-    if (y.length < RATE * 0.1) throw new Error(`Output was too short (${y.length} samples).`)
-    if (outPeak < 1e-3) throw new Error('The model returned silence. Reload the page and try again.')
-
-    showBefore(x)
-    showAfter(y)
-    $('players').classList.remove('hidden')
-    $('vizPhase').textContent = 'Done'
-    $('vizPct').textContent = '100%'
-    $('vizDetail').textContent = `${(y.length / RATE).toFixed(2)} s · 48 kHz mono · peak ${outPeak.toFixed(2)}`
+    await enhanceBuffer(x, label, 'audio-enhanced.wav')
   } catch (err) {
     $('vizPhase').textContent = 'Error'
     $('vizDetail').textContent = err.message
@@ -226,3 +244,171 @@ $('sample').onclick = async () => {
   }
   await runFile(await res.arrayBuffer(), 'Sean sample')
 }
+
+/* -------------------------------------------------------------- record mode --- */
+function workletURL() {
+  const code = `
+class Capture extends AudioWorkletProcessor {
+  constructor() {
+    super()
+    this.buf = new Float32Array(0)
+    this.port.onmessage = (e) => {
+      if (e.data.type === 'reset') this.buf = new Float32Array(0)
+    }
+  }
+  process(inputs) {
+    const input = inputs[0] && inputs[0][0]
+    if (input && input.length) {
+      const block = ${Math.round(0.25 * RATE)}
+      const next = new Float32Array(this.buf.length + input.length)
+      next.set(this.buf); next.set(input, this.buf.length)
+      this.buf = next
+      while (this.buf.length >= block) {
+        const piece = this.buf.slice(0, block)
+        this.buf = this.buf.slice(block)
+        this.port.postMessage({ type: 'capture', samples: piece })
+      }
+    }
+    return true
+  }
+}
+registerProcessor('vf-capture', Capture)
+`
+  return URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
+}
+
+const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+async function startRecording() {
+  if (recording || !modelReady) return
+  hidePlayers()
+  try {
+    $('vizPhase').textContent = 'Requesting microphone'
+    $('vizDetail').textContent = 'Allow microphone access to record'
+    recMic = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, sampleRate: RATE, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    })
+    recCtx = new AudioContext({ sampleRate: RATE })
+    if (recCtx.state === 'suspended') await recCtx.resume()
+    await recCtx.audioWorklet.addModule(workletURL())
+
+    const src = recCtx.createMediaStreamSource(recMic)
+    recNode = new AudioWorkletNode(recCtx, 'vf-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 })
+    recNode.port.onmessage = (e) => {
+      if (e.data.type !== 'capture' || !recording) return
+      const chunk = new Float32Array(e.data.samples)
+      recChunks.push(chunk)
+      recSamples += chunk.length
+    }
+    // A muted sink keeps the graph pulling audio without monitoring it.
+    const sink = recCtx.createGain()
+    sink.gain.value = 0
+    src.connect(recNode).connect(sink).connect(recCtx.destination)
+
+    const analyser = recCtx.createAnalyser()
+    analyser.fftSize = 1024
+    src.connect(analyser)
+    const data = new Float32Array(analyser.fftSize)
+
+    recChunks = []
+    recSamples = 0
+    recording = true
+    $('start').disabled = true
+    $('stop').disabled = false
+    $('recTime').classList.add('on')
+    $('recTime').textContent = '00:00'
+    $('vizPhase').textContent = 'Recording'
+    $('vizDetail').textContent = 'Speak now — press Stop when you are done'
+    $('bar').style.width = '0%'
+    $('vizPct').textContent = 'REC'
+
+    const tick = () => {
+      if (!recording) return
+      analyser.getFloatTimeDomainData(data)
+      let peak = 0
+      for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]))
+      $('level').style.width = `${Math.min(100, peak * 140).toFixed(0)}%`
+      const secs = recSamples / RATE
+      $('recTime').textContent = clock(secs)
+      $('vizPct').textContent = clock(secs)
+      if (secs >= MAX_RECORD_SECONDS) {
+        stopRecording()
+        return
+      }
+      recRaf = requestAnimationFrame(tick)
+    }
+    tick()
+  } catch (err) {
+    $('vizPhase').textContent = 'Microphone error'
+    $('vizDetail').textContent = err.message
+    console.error(err)
+    teardownRecording()
+  }
+}
+
+function teardownRecording() {
+  recording = false
+  cancelAnimationFrame(recRaf)
+  if (recNode) { try { recNode.disconnect() } catch {} recNode = null }
+  if (recMic) { for (const t of recMic.getTracks()) t.stop(); recMic = null }
+  if (recCtx) { recCtx.close().catch(() => {}); recCtx = null }
+  $('level').style.width = '0%'
+  $('recTime').classList.remove('on')
+  $('stop').disabled = true
+  enableButtons()
+}
+
+async function stopRecording() {
+  if (!recording) return
+  const seconds = recSamples / RATE
+  teardownRecording()
+
+  const chunks = recChunks
+  recChunks = []
+  const total = chunks.reduce((n, c) => n + c.length, 0)
+  const x = new Float32Array(total)
+  let off = 0
+  for (const c of chunks) { x.set(c, off); off += c.length }
+
+  if (total < RATE * 0.3) {
+    $('vizPhase').textContent = 'Recording too short'
+    $('vizDetail').textContent = `Captured ${seconds.toFixed(1)} s — record at least half a second.`
+    return
+  }
+
+  busy = true
+  hidePlayers()
+  try {
+    await enhanceBuffer(x, `Recording · ${seconds.toFixed(1)} s`, 'recording-enhanced.wav')
+  } catch (err) {
+    $('vizPhase').textContent = 'Error'
+    $('vizDetail').textContent = err.message
+    console.error(err)
+  } finally {
+    busy = false
+    enableButtons()
+  }
+}
+
+$('start').onclick = startRecording
+$('stop').onclick = stopRecording
+
+/* ------------------------------------------------------------------- modes --- */
+function selectMode(live) {
+  if (!live && recording) stopRecording()
+  $('modeFile').setAttribute('aria-selected', String(!live))
+  $('modeLive').setAttribute('aria-selected', String(live))
+  $('recordPane').classList.toggle('hidden', !live)
+  $('pick').parentElement.classList.toggle('hidden', live)
+  $('fileHint').classList.toggle('hidden', live)
+  hidePlayers()
+  if (!recording) {
+    $('vizPhase').textContent = modelReady ? 'Ready' : $('vizPhase').textContent
+    $('vizDetail').textContent = modelReady
+      ? 'Model cached on this device — nothing is uploaded'
+      : $('vizDetail').textContent
+  }
+}
+
+$('modeFile').onclick = () => selectMode(false)
+$('modeLive').onclick = () => selectMode(true)
