@@ -85,6 +85,75 @@ if (await enhanceSupported()) {
 }
 ```
 
+## Streaming filter
+
+VoiceFixer is non-causal and generative: it re-synthesises each 3 s window, so
+it cannot run sample-by-sample. `src/stream-filter.mjs` therefore implements a
+**lookahead streaming filter**: audio flows continuously, the filter holds a
+fixed window of future audio, and output is emitted with constant delay.
+
+```js
+import { createStreamFilter } from './src/stream-filter.mjs'
+
+const filter = createStreamFilter({
+  runChunk: (x) => session.run(x),   // one 3 s window at 44.1 kHz
+  blockSeconds: 0.25,
+  onStats: ({ buffered, latencySeconds }) => console.log(latencySeconds),
+})
+
+for (const block of micBlocks) write(await filter.push(block))
+write(await filter.flush())
+```
+
+Properties, measured by `tests/stream-filter.test.mjs`:
+
+- output starts after one full window (≥ 3 s, typically ~3.5 s)
+- steady-state latency stays bounded (3–6 s), it does not grow
+- never emits more samples than it received; `flush()` returns the tail
+- gain is tracked adaptively and locked after ~1 s, so a stream can start
+  without knowing the whole file's peak (pass `peak` to pin it)
+
+Browser demo: `/client/live.html` — microphone in, restored voice out, with a
+live latency / real-time-factor readout. **Headphones required** (feedback), and
+expect ~3.5 s of delay: this is a lookahead filter, not a call denoiser.
+
+For sub-100 ms live denoising you need a causal model — DeepFilterNet — not
+VoiceFixer.
+
+## DeepFilterNet 2/3 backend
+
+DeepFilterNet needs `torchaudio`, which does not ship a wheel for every torch
+release, so it runs in its own venv:
+
+```bash
+python -m venv .venv-dfn
+.venv-dfn/Scripts/pip install torchaudio --index-url https://download.pytorch.org/whl/cpu
+.venv-dfn/Scripts/pip install deepfilternet
+
+.venv-dfn/Scripts/python scripts/dfn-enhance.py --model 3
+.venv-dfn/Scripts/python scripts/dfn-enhance.py --model 2 --input samples/sean-degraded.wav
+```
+
+`--model 3` uses the bundled DeepFilterNet3 weights. `--model 2` needs a DFN2
+checkpoint directory (`--model-dir`), because the package only ships DFN3.
+
+Both backends write a WAV next to the input and print the same spectral stats,
+so you can compare VoiceFixer against DeepFilterNet on the same sample.
+
+Measured on the Sean sample (`python scripts/compare-backends.py`):
+
+| Backend | Peak | RMS | Centroid | >6 kHz energy | Infer 2.25 s |
+| --- | --- | --- | --- | --- | --- |
+| degraded (input) | 1.00 | −15.1 dB | 3195 Hz | 2.74% | — |
+| VoiceFixer batch | 0.93 | −17.2 dB | 1488 Hz | 0.02% | 4.5 s |
+| VoiceFixer stream | 0.93 | −17.2 dB | 1488 Hz | 0.02% | 3.3 s |
+| DeepFilterNet2 | 0.99 | −16.5 dB | 1189 Hz | 0.00% | 0.17 s |
+| DeepFilterNet3 | 1.00 | −15.8 dB | 1236 Hz | 0.00% | 0.30 s |
+
+VoiceFixer regenerates the most band content (its centroid drops furthest),
+DeepFilterNet is ~10–25× faster and causal, which is why it is the right choice
+for live audio.
+
 ## Upload / API
 
 ```bash

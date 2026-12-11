@@ -94,14 +94,19 @@
 const CLIPS = [
   ['sean-raw48.wav',    'raw48 — clean control (24 kHz upsampled)'],
   ['sean-degraded.wav', 'degraded — band-limited + noise + clip'],
-  ['sean-enhanced.wav', 'enhanced — CLI checkpoint run'],
+  ['sean-enhanced.wav', 'VoiceFixer — batch checkpoint run'],
+  ['sean-stream.wav',   'VoiceFixer — streaming filter'],
+  ['sean-dfn2.wav',     'DeepFilterNet2'],
+  ['sean-dfn3.wav',     'DeepFilterNet3'],
   ['api-enhanced.wav',  'api-enhanced — through POST /api/enhance'],
 ]
 const STATS = [
-  ['raw48',        '0.9200', '-20.9 dB', '4.0 kHz', '3.72%'],
-  ['degraded',     '1.0000', '-15.1 dB', '3.2 kHz', '2.74%'],
-  ['enhanced',     '0.9320', '-17.2 dB', '1.5 kHz', '0.02%'],
-  ['api-enhanced', '0.9320', '-17.2 dB', '1.5 kHz', '0.02%'],
+  ['raw48',        '1.0000', '-17.2 dB', '1842 Hz', '0.27%'],
+  ['degraded',     '1.0000', '-15.1 dB', '3195 Hz', '2.74%'],
+  ['VF batch',     '0.9320', '-17.2 dB', '1488 Hz', '0.02%'],
+  ['VF stream',    '0.9320', '-17.2 dB', '1488 Hz', '0.02%'],
+  ['DFN2',         '0.9900', '-16.5 dB', '1189 Hz', '0.00%'],
+  ['DFN3',         '1.0000', '-15.8 dB', '1236 Hz', '0.00%'],
 ]
 const $ = id => document.getElementById(id)
 for (const [value, label] of CLIPS) {

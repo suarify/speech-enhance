@@ -1,6 +1,7 @@
 checkpoints/
 samples/*.wav
 node_modules/
+.venv-dfn/
 dist/
 *.part
 __pycache__/

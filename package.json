@@ -25,6 +25,9 @@
     "sample": "python scripts/make-test-sample.py",
     "test": "node tests/run.mjs",
     "test:checkpoint": "python scripts/test-enhance.py",
+    "test:stream": "python scripts/test-stream.py",
+    "compare": "python scripts/compare-backends.py",
+    "dfn": "python scripts/dfn-enhance.py",
     "client": "python server/py/server.py",
     "server:py": "python server/py/server.py",
     "server:node": "node server/node/server.mjs"

@@ -1,8 +1,9 @@
 /** Tiny runner: works on Node 14+ (no node:test dependency). */
 import * as stitch from './stitch.test.mjs'
 import * as resample from './resample.test.mjs'
+import * as stream from './stream-filter.test.mjs'
 
-const cases = Object.entries({ ...stitch, ...resample })
+const cases = Object.entries({ ...stitch, ...resample, ...stream })
 let failed = 0
 for (const [name, fn] of cases) {
   try {
