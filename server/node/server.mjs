@@ -69,7 +69,8 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(302, { Location: '/client/index.html', 'Content-Length': '0' })
     return res.end()
   }
-  const rel = path.slice(1)  const first = rel.split('/')[0]
+  const rel = path.slice(1)
+  const first = rel.split('/')[0]
   if (!STATIC.has(first)) return send(res, 404, Buffer.from('not found'), 'text/plain')
   const file = resolve(ROOT, rel)
   if (!file.startsWith(ROOT)) return send(res, 403, Buffer.from('forbidden'), 'text/plain')
