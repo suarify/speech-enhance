@@ -381,8 +381,12 @@ async function stopRecording() {
   try {
     await enhanceBuffer(x, `Recording · ${seconds.toFixed(1)} s`, 'recording-enhanced.wav')
   } catch (err) {
-    $('vizPhase').textContent = 'Error'
-    $('vizDetail').textContent = err.message
+    // Never lose a take: keep the raw recording available.
+    showBefore(x)
+    showAfter(x, 'recording-raw.wav')
+    revealPlayers()
+    $('vizPhase').textContent = 'Enhancement failed'
+    $('vizDetail').textContent = `${err.message} — raw recording kept, use the download button.`
     console.error(err)
   } finally {
     busy = false
