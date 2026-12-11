@@ -90,11 +90,13 @@ async function loadBytes(opts = {}) {
   return { graph, weights }
 }
 
+/** Which backend actually served the last session: 'webgpu' or 'wasm'. */
+let activeBackend = null
+export function getActiveBackend() { return activeBackend }
+
 async function createSession(bytes, opts = {}) {
-  const backend = opts.backend ?? await preferredBackend()
-  if (backend === 'webgpu' && !(await hasWebGPU())) {
-    throw new Error('WebGPU requested but no adapter is available')
-  }
+  let backend = opts.backend ?? await preferredBackend()
+  if (backend === 'webgpu' && !(await hasWebGPU())) backend = 'wasm'
 
   opts.onPhase?.(backend === 'webgpu' ? 'Preparing WebGPU session' : 'Preparing CPU session')
   const ort = await import(/* @vite-ignore */ opts.ortUrl ?? DEFAULT_ORT_URL)
@@ -107,13 +109,28 @@ async function createSession(bytes, opts = {}) {
     } catch { /* older builds */ }
   }
 
-  const session = await ort.InferenceSession.create(bytes.graph, {
-    executionProviders: [backend],
+  const build = (ep) => ort.InferenceSession.create(bytes.graph, {
+    executionProviders: [ep],
     graphOptimizationLevel: 'all',
     externalData: [{ path: WEIGHTS_FILE, data: bytes.weights }],
     preferredOutputLocation: 'cpu',
     logSeverityLevel: 3,
   })
+
+  let session
+  try {
+    session = await build(backend)
+  } catch (err) {
+    if (backend !== 'webgpu') throw err
+    // A GPU adapter can exist yet still fail (lost device, unsupported op,
+    // restored from bfcache). Fall back to CPU instead of losing the user.
+    console.warn('[speechenhance] WebGPU session failed, falling back to WASM:', err)
+    opts.onPhase?.('WebGPU unavailable, using CPU')
+    backend = 'wasm'
+    try { ort.env.wasm.numThreads = 1; ort.env.wasm.simd = true } catch { /* noop */ }
+    session = await build('wasm')
+  }
+  activeBackend = backend
 
   let queue = Promise.resolve()
   const runOnce = async (x) => {
@@ -123,7 +140,18 @@ async function createSession(bytes, opts = {}) {
 
   // First run autotunes (WebGPU) or JIT-compiles (WASM); pay it on silence.
   opts.onPhase?.('Warming up model')
-  await runOnce(new Float32Array(132300))
+  try {
+    await runOnce(new Float32Array(132300))
+  } catch (err) {
+    if (backend !== 'webgpu') throw err
+    console.warn('[speechenhance] WebGPU warmup failed, falling back to WASM:', err)
+    opts.onPhase?.('WebGPU unavailable, using CPU')
+    backend = 'wasm'
+    try { ort.env.wasm.numThreads = 1; ort.env.wasm.simd = true } catch { /* noop */ }
+    session = await build('wasm')
+    activeBackend = backend
+    await runOnce(new Float32Array(132300))
+  }
 
   return {
     run(x) {

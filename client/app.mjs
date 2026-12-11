@@ -1,4 +1,4 @@
-import { createEnhancer, enhanceSupported, prepareEnhance, peakOf, preferredBackend } from '../src/browser.mjs'
+import { createEnhancer, enhanceSupported, prepareEnhance, peakOf, preferredBackend, getActiveBackend } from '../src/browser.mjs'
 import { decodeWav, encodeWav } from '../src/wav.mjs'
 import { resampleAt } from '../src/resample.mjs'
 import { CONFIG } from './config.mjs'
@@ -133,7 +133,7 @@ function ensureModel() {
         ? 'Model cached on this device. Nothing is uploaded.'
         : 'CPU backend: works everywhere, but much slower than WebGPU.'
     }
-    log(`model ready, backend=${backend}`)
+    log(`model ready, backend=${getActiveBackend() ?? backend}`)
     enableButtons()
   }).catch((err) => {
     if (procMode === 'offline') {
@@ -153,7 +153,33 @@ const offlineCapable = await enhanceSupported()
 const backend = offlineCapable ? await preferredBackend() : 'wasm'
 let procMode = 'offline'
 
-log(`offline capable: ${offlineCapable}, backend: ${backend}`)
+log(`offline capable: ${offlineCapable}, preferred backend: ${backend}`)
+if (typeof navigator !== 'undefined') {
+  if (!navigator.gpu) {
+    log('webgpu: navigator.gpu is missing in this browser')
+  } else {
+    try {
+      const adapter = await navigator.gpu.requestAdapter()
+      if (!adapter) {
+        log('webgpu: navigator.gpu exists but requestAdapter() returned null (blocklisted or no GPU)')
+      } else {
+        const i = adapter.info ?? {}
+        log(`webgpu adapter: ${i.vendor ?? '?'} ${i.architecture ?? ''} ${i.description ?? ''}`.trim())
+      }
+    } catch (err) {
+      log(`webgpu adapter probe failed: ${err.message}`)
+    }
+  }
+}
+
+// A tab restored from the back/forward cache keeps a dead GPU device.
+window.addEventListener('pageshow', (e) => {
+  if (!e.persisted) return
+  log('restored from back/forward cache, re-initialising the model')
+  modelReady = false
+  modelPromise = null
+  if (procMode === 'offline') ensureModel().catch(() => {})
+})
 
 function enableButtons() {
   const ready = procMode === 'cloud' ? true : (offlineCapable && modelReady)
@@ -442,25 +468,34 @@ async function enhanceBuffer(x, label, filename) {
   } else {
     await ensureModel()
     $('vizPhase').textContent = 'Enhancing speech'
-    const enhancer = await createEnhancer({
-      peak: peakOf(x),
-      ortUrl: CONFIG.ortUrl ?? undefined,
-      assetBase: CONFIG.assetBase ?? undefined,
-      backend,
-    })
-    const pieces = []
-    const step = Math.round(0.25 * RATE)
-    for (let i = 0; i < x.length; i += step) {
-      const out = await enhancer.push(x.subarray(i, Math.min(i + step, x.length)))
-      if (out.length) pieces.push(out)
-      progress(Math.min(i + step, x.length), x.length, 'samples')
+    try {
+      const enhancer = await createEnhancer({
+        peak: peakOf(x),
+        ortUrl: CONFIG.ortUrl ?? undefined,
+        assetBase: CONFIG.assetBase ?? undefined,
+        backend,
+      })
+      const pieces = []
+      const step = Math.round(0.25 * RATE)
+      for (let i = 0; i < x.length; i += step) {
+        const out = await enhancer.push(x.subarray(i, Math.min(i + step, x.length)))
+        if (out.length) pieces.push(out)
+        progress(Math.min(i + step, x.length), x.length, 'samples')
+      }
+      const tail = await enhancer.flush()
+      if (tail.length) pieces.push(tail)
+      y = new Float32Array(pieces.reduce((n, p) => n + p.length, 0))
+      let off = 0
+      for (const p of pieces) { y.set(p, off); off += p.length }
+      log(`local: ${x.length} samples in, ${y.length} out (${getActiveBackend() ?? backend})`)
+    } catch (err) {
+      // The GPU can die mid-run (lost device, bfcache). Do not lose the take.
+      log(`local enhance failed: ${err.message}, retrying in cloud`)
+      modelReady = false
+      modelPromise = null
+      y = await enhanceInCloud(x)
+      $('vizDetail').textContent = 'Local GPU failed, result came from the cloud.'
     }
-    const tail = await enhancer.flush()
-    if (tail.length) pieces.push(tail)
-    y = new Float32Array(pieces.reduce((n, p) => n + p.length, 0))
-    let off = 0
-    for (const p of pieces) { y.set(p, off); off += p.length }
-    log(`local: ${x.length} samples in, ${y.length} out (${backend})`)
   }
 
   if (y.length < RATE * 0.1) throw new Error(`Output was too short (${y.length} samples).`)
