@@ -153,6 +153,16 @@ function showAfter(samples, filename) {
   link.href = a.src
   link.setAttribute('download', filename)
   link.title = `Download ${filename}`
+  $('dlMeta').textContent = `${filename} · ${(samples.length / RATE).toFixed(2)} s · 48 kHz mono WAV`
+}
+
+// Surface decoder problems instead of showing a silent player.
+for (const id of ['before', 'after']) {
+  $(id).addEventListener('error', () => {
+    const e = $(id).error
+    $('vizPhase').textContent = 'Playback error'
+    $('vizDetail').textContent = `Audio error ${e ? e.code : '?'} on the ${id} player — reload and try again.`
+  })
 }
 
 /* --------------------------------------------------------------- enhancing --- */
@@ -402,9 +412,8 @@ function selectMode(live) {
   if (!live && recording) stopRecording()
   $('modeFile').setAttribute('aria-selected', String(!live))
   $('modeLive').setAttribute('aria-selected', String(live))
+  $('filePane').classList.toggle('hidden', live)
   $('recordPane').classList.toggle('hidden', !live)
-  $('pick').parentElement.classList.toggle('hidden', live)
-  $('fileHint').classList.toggle('hidden', live)
   hidePlayers()
   if (!recording) {
     $('vizPhase').textContent = modelReady ? 'Ready' : $('vizPhase').textContent

@@ -36,15 +36,9 @@
   .subheader b { color:var(--ink); font-weight:600; }
 
   .panel { border:1px solid var(--ink); border-radius:16px; padding:24px; }
-  .modes { display:inline-flex; border:1px solid var(--ink); border-radius:999px; padding:4px; gap:4px; margin-bottom:18px; }
-  .modes button { font:inherit; font-size:15px; font-weight:550; padding:10px 22px; border:0; border-radius:999px; background:transparent; color:var(--ink); cursor:pointer; }
-  .modes button[aria-selected="true"] { background:var(--ink); color:var(--paper); }
-  .rec { font:600 15px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.06em; color:var(--mute); font-variant-numeric:tabular-nums; }
-  .rec.on { color:var(--ink); }
-  .meter { height:8px; background:var(--line); border-radius:999px; overflow:hidden; margin-top:20px; }
-  #level { height:100%; width:0%; background:var(--ink); transition:width .08s linear; }
-  .viz-wrap { margin:-4px 0 22px; }
-  .viz { display:block; width:100%; height:auto; overflow:visible; }
+
+  /* hero animation */
+  .viz { display:block; width:100%; height:auto; overflow:visible; margin-bottom:20px; }
   .viz text { font:600 9px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.16em; fill:var(--mute); }
   .viz .rowline { stroke:var(--line); stroke-width:1; }
   .viz #wipe { animation:wipe 4.6s linear infinite; }
@@ -54,27 +48,42 @@
   @keyframes wipe { from { width:0; } to { width:720px; } }
   @keyframes scan { from { transform:translateX(0); } to { transform:translateX(720px); } }
 
-  .viz-meta { display:flex; justify-content:space-between; align-items:baseline; gap:16px; font-size:14px; font-weight:600; margin:6px 0 8px; }
-  .viz-detail { font-size:12px; color:var(--mute); margin-top:8px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
-  .track { height:8px; background:var(--line); border-radius:999px; overflow:hidden; }
-  #bar { height:100%; width:0%; background:var(--ink); border-radius:999px; transition:width .25s ease; }
+  .modes { display:inline-flex; border:1px solid var(--ink); border-radius:999px; padding:4px; gap:4px; margin-bottom:18px; }
+  .modes button { font:inherit; font-size:15px; font-weight:550; padding:9px 20px; border:0; border-radius:999px; background:transparent; color:var(--ink); cursor:pointer; }
+  .modes button[aria-selected="true"] { background:var(--ink); color:var(--paper); }
 
-  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:22px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
   button.action { font:inherit; font-size:17px; font-weight:550; padding:14px 26px; border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--paper); cursor:pointer; transition:transform .15s ease, opacity .15s ease; }
   button.action.ghost { background:var(--paper); color:var(--ink); }
-  button.action.small { font-size:15px; padding:11px 19px; }
+  button.action.tiny { font-size:13px; font-weight:500; padding:8px 14px; border-color:var(--line); color:var(--mute); }
   button.action:hover:not(:disabled) { transform:translateY(-2px); }
   button.action:disabled { opacity:.32; cursor:not-allowed; transform:none; }
-  .hint { font-size:13px; color:var(--mute); margin:16px 0 0; line-height:1.6; }
+  .hint { font-size:13px; color:var(--mute); margin:14px 0 0; line-height:1.6; }
 
-  .players { margin-top:46px; display:grid; gap:24px; }
+  /* progress sits under the buttons, before the audio */
+  .progress { margin-top:22px; }
+  .progress-meta { display:flex; justify-content:space-between; align-items:baseline; gap:16px; font-size:14px; font-weight:600; margin:0 0 8px; }
+  .track { height:8px; background:var(--line); border-radius:999px; overflow:hidden; }
+  #bar { height:100%; width:0%; background:var(--ink); border-radius:999px; transition:width .25s ease; }
+  .progress-detail { font-size:12px; color:var(--mute); margin-top:8px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+
+  /* results live inside the panel */
+  .results { margin-top:26px; padding-top:26px; border-top:1px solid var(--line); display:grid; gap:22px; }
   .hidden { display:none !important; }
   .tag { display:inline-block; font-size:12px; font-weight:700; letter-spacing:.16em; margin-bottom:8px; }
   audio { width:100%; height:52px; }
-  .dl { margin-top:4px; }
-  .dlbtn { display:inline-flex; align-items:center; justify-content:center; width:54px; height:54px; border-radius:50%; border:1px solid var(--ink); background:var(--ink); color:var(--paper); transition:transform .15s ease; }
+
+  .dl { display:flex; align-items:center; gap:18px; margin-top:4px; flex-wrap:wrap; }
+  .dlbtn { display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:50%; border:1px solid var(--ink); background:var(--ink); color:var(--paper); transition:transform .15s ease; flex:none; }
   .dlbtn:hover { transform:translateY(-2px); }
   .dlbtn svg { display:block; }
+  .dlcopy b { display:block; font-size:clamp(20px,3.4vw,28px); font-weight:650; letter-spacing:-.03em; line-height:1.1; }
+  .dlcopy span { display:block; font-size:13px; color:var(--mute); margin-top:5px; }
+
+  .meter { height:8px; background:var(--line); border-radius:999px; overflow:hidden; margin-top:18px; }
+  #level { height:100%; width:0%; background:var(--ink); transition:width .08s linear; }
+  .rec { font:600 15px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.06em; color:var(--mute); font-variant-numeric:tabular-nums; }
+  .rec.on { color:var(--ink); }
 
   footer { border-top:1px solid var(--line); padding:24px clamp(18px,6vw,72px); font-size:12px; color:var(--mute); line-height:1.75; }
   footer a, .subheader a { color:var(--ink); }
@@ -93,37 +102,34 @@
   <p class="subheader">Powered by <b>VoiceFixer</b> running on <b>ONNX + WebGPU</b>. Free because the model runs on your own GPU: no API key, no per-minute fee, no server, no upload — your audio never leaves this device.</p>
 
   <section class="panel">
-    <div class="viz-wrap">
-      <svg class="viz" id="viz" viewBox="0 0 720 200" preserveAspectRatio="none" role="img" aria-label="Animated comparison: a noisy recording restored to a clean waveform">
-        <defs>
-          <clipPath id="reveal"><rect id="wipe" x="0" y="0" width="0" height="200"></rect></clipPath>
-        </defs>
-        <text x="0" y="10">BEFORE · NOISY / NARROW-BAND</text>
-        <line class="rowline" x1="0" y1="64" x2="720" y2="64"></line>
-        <path id="noisyPath" fill="none" stroke="#000" stroke-width="1.5" opacity=".55" stroke-linejoin="round"></path>
+    <svg class="viz" id="viz" viewBox="0 0 720 200" preserveAspectRatio="none" role="img" aria-label="Animated comparison: a noisy recording restored to a clean waveform">
+      <defs>
+        <clipPath id="reveal"><rect id="wipe" x="0" y="0" width="0" height="200"></rect></clipPath>
+      </defs>
+      <text x="0" y="10">BEFORE · NOISY / NARROW-BAND</text>
+      <line class="rowline" x1="0" y1="64" x2="720" y2="64"></line>
+      <path id="noisyPath" fill="none" stroke="#000" stroke-width="1.5" opacity=".55" stroke-linejoin="round"></path>
 
-        <text x="0" y="118">AFTER · RESTORED / 48 kHz</text>
-        <line class="rowline" x1="0" y1="172" x2="720" y2="172"></line>
-        <path id="cleanGhost" fill="none" stroke="#000" stroke-width="1.5" opacity=".12" stroke-linejoin="round"></path>
-        <path id="cleanPath" fill="none" stroke="#000" stroke-width="2" clip-path="url(#reveal)" stroke-linejoin="round"></path>
-        <line id="scan" x1="0" y1="0" x2="0" y2="200" stroke="#000" stroke-width="1.5" opacity=".3"></line>
-      </svg>
-      <div class="viz-meta"><span id="vizPhase">Loading model…</span><span id="vizPct">0%</span></div>
-      <div class="track"><div id="bar"></div></div>
-      <div class="viz-detail" id="vizDetail">Downloading the speech restoration model once, then it is cached</div>
-    </div>
+      <text x="0" y="118">AFTER · RESTORED / 48 kHz</text>
+      <line class="rowline" x1="0" y1="172" x2="720" y2="172"></line>
+      <path id="cleanGhost" fill="none" stroke="#000" stroke-width="1.5" opacity=".12" stroke-linejoin="round"></path>
+      <path id="cleanPath" fill="none" stroke="#000" stroke-width="2" clip-path="url(#reveal)" stroke-linejoin="round"></path>
+      <line id="scan" x1="0" y1="0" x2="0" y2="200" stroke="#000" stroke-width="1.5" opacity=".3"></line>
+    </svg>
 
     <div class="modes" role="tablist">
       <button id="modeFile" role="tab" aria-selected="true">File</button>
       <button id="modeLive" role="tab" aria-selected="false">Record live</button>
     </div>
 
-    <div class="row">
-      <button class="action" id="pick" disabled>Choose an audio file</button>
-      <button class="action ghost small" id="sample" disabled>Load sample audio to test</button>
-      <input id="file" type="file" accept="audio/*" hidden>
+    <div id="filePane">
+      <div class="row">
+        <button class="action" id="pick" disabled>Choose an audio file</button>
+        <button class="action ghost tiny" id="sample" disabled>Load sample audio to test</button>
+        <input id="file" type="file" accept="audio/*" hidden>
+      </div>
+      <p class="hint">WAV or anything Chrome can decode. Output is 48 kHz mono WAV, ready for a podcast editor.</p>
     </div>
-    <p class="hint" id="fileHint">WAV or anything Chrome can decode. Output is 48 kHz mono WAV, ready for a podcast editor.</p>
 
     <div id="recordPane" class="hidden">
       <div class="row">
@@ -134,15 +140,25 @@
       <div class="meter"><div id="level"></div></div>
       <p class="hint">Records from your microphone, then restores the whole take. Keep this tab in front while recording; it stops and enhances automatically at 10 minutes.</p>
     </div>
-  </section>
 
-  <section class="players hidden" id="players">
-    <div><span class="tag">BEFORE</span><audio id="before" controls preload="auto"></audio></div>
-    <div><span class="tag">AFTER</span><audio id="after" controls preload="auto"></audio></div>
-    <div class="dl">
-      <a id="dlLink" class="dlbtn" download="audio-enhanced.wav" aria-label="Download enhanced WAV" title="Download enhanced WAV">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="M7 11l5 5 5-5"></path><path d="M4 20h16"></path></svg>
-      </a>
+    <div class="progress">
+      <div class="progress-meta"><span id="vizPhase">Loading model…</span><span id="vizPct">0%</span></div>
+      <div class="track"><div id="bar"></div></div>
+      <div class="progress-detail" id="vizDetail">Downloading the speech restoration model once, then it is cached</div>
+    </div>
+
+    <div class="results hidden" id="players">
+      <div><span class="tag">BEFORE</span><audio id="before" controls preload="auto" playsinline></audio></div>
+      <div><span class="tag">AFTER</span><audio id="after" controls preload="auto" playsinline></audio></div>
+      <div class="dl">
+        <a id="dlLink" class="dlbtn" download="audio-enhanced.wav" aria-label="Download enhanced audio" title="Download enhanced audio">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="M7 11l5 5 5-5"></path><path d="M4 20h16"></path></svg>
+        </a>
+        <div class="dlcopy">
+          <b>Download enhanced audio</b>
+          <span id="dlMeta">48 kHz mono WAV · ready for your editor</span>
+        </div>
+      </div>
     </div>
   </section>
 </main>
