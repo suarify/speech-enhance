@@ -43,10 +43,11 @@ python server/py/server.py         # http://127.0.0.1:8123
 ```
 
 On Windows, double-click `start.bat` to launch the server and open the page. There
-is one page with two modes — **File** and **Live audio** — plus a header status
-indicator showing whether the model is loaded:
+is one page with a header status indicator; the model starts loading as soon as
+the page opens:
 
 - `/` — the app (needs WebGPU); redirects to `/client/index.html`
+- Live microphone mode is parked in `client/live-mode.mjs` (not loaded by the page)
 
 ```js
 import { enhance, enhanceSupported, prepareEnhance, peakOf } from '/src/browser.mjs'
@@ -114,10 +115,11 @@ Properties, measured by `tests/stream-filter.test.mjs`:
 - gain is tracked adaptively and locked after ~1 s, so a stream can start
   without knowing the whole file's peak (pass `peak` to pin it)
 
-Browser demo: the **Live audio** tab on `/` — microphone in, restored voice out,
-with a live latency / real-time-factor readout. **Headphones required**
-(feedback), and expect ~3.5 s of delay: this is a lookahead filter, not a call
-denoiser.
+Browser demo: the live filter lives in `client/live-mode.mjs` and is **not**
+loaded by the page. Import `startLive`/`stopLive` and render the `#start`,
+`#stop`, `#level`, `#lat`, `#buf`, `#chunks`, `#rtf` elements to bring it back.
+**Headphones required** (feedback), and expect ~3.5 s of delay: it is a lookahead
+filter, not a call denoiser.
 
 For sub-100 ms live denoising you need a causal model — DeepFilterNet — not
 VoiceFixer.

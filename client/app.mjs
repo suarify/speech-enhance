@@ -1,5 +1,4 @@
 import { createEnhancer, enhanceSupported, prepareEnhance, peakOf } from '../src/browser.mjs'
-import { createStreamFilter } from '../src/stream-filter.mjs'
 import { decodeWav, encodeWav } from '../src/wav.mjs'
 import { resampleAt } from '../src/resample.mjs'
 import { CONFIG } from './config.mjs'
@@ -7,11 +6,8 @@ import { CONFIG } from './config.mjs'
 const RATE = 48000
 const $ = (id) => document.getElementById(id)
 
-/* ---------------------------------------------------------------- status --- */
-let modelState = 'idle' // idle | loading | ready | error
-
+/* ------------------------------------------------------------ status pill --- */
 function setStatus(state, text) {
-  modelState = state
   const el = $('status')
   el.classList.remove('ready', 'loading', 'error')
   if (state === 'ready') el.classList.add('ready')
@@ -20,83 +16,128 @@ function setStatus(state, text) {
   $('statusText').textContent = text
 }
 
-/* ------------------------------------------------------------- visualiser --- */
-const wave = $('wave')
-for (let i = 0; i < 44; i++) {
-  const bar = document.createElement('i')
-  bar.style.height = `${10 + Math.round(Math.random() * 54)}px`
-  bar.style.animationDelay = `${(Math.random() * -0.9).toFixed(2)}s`
-  bar.style.animationDuration = `${(0.55 + Math.random() * 0.8).toFixed(2)}s`
-  wave.appendChild(bar)
+/* --------------------------------------------------- before/after waveform --- */
+function mulberry32(seed) {
+  return function () {
+    seed |= 0
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
 }
 
-function busy(phase, detail = '') {
-  $('loader').classList.remove('hidden')
-  $('phase').textContent = phase
-  $('detail').textContent = detail
-  $('bar').style.width = '0%'
-  $('pct').textContent = '0%'
-  wave.style.opacity = '1'
+function envelope(n) {
+  const r = mulberry32(7)
+  const out = new Array(n).fill(0)
+  let i = 0
+  while (i < n) {
+    const burst = 10 + Math.floor(r() * 26)
+    const gap = 3 + Math.floor(r() * 9)
+    for (let k = 0; k < burst && i < n; k++, i++) {
+      out[i] = Math.sin((Math.PI * k) / burst) * (0.55 + 0.45 * r())
+    }
+    i += gap
+  }
+  return out
 }
-const setPhase = (text) => { $('phase').textContent = text; if (modelState !== 'ready') setStatus('loading', 'LOADING MODEL') }
+
+function drawViz() {
+  const n = 240
+  const step = 720 / (n - 1)
+  const env = envelope(n)
+  const r = mulberry32(21)
+  const noisy = []
+  const clean = []
+  for (let i = 0; i < n; i++) {
+    const x = i * step
+    const grit = 0.52 * Math.sin(i * 1.9) + 0.48 * (r() * 2 - 1)
+    noisy.push([x, 64 - env[i] * grit * 34])
+    clean.push([x, 172 - env[i] * Math.sin(i * 0.62) * 30])
+  }
+  const toPath = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ')
+  $('noisyPath').setAttribute('d', toPath(noisy))
+  $('cleanGhost').setAttribute('d', toPath(clean))
+  $('cleanPath').setAttribute('d', toPath(clean))
+}
+drawViz()
+
+/* ------------------------------------------------------------------ model --- */
+let modelReady = false
+let modelPromise = null
 
 function progress(done, total, unit) {
   const pct = total > 0 ? Math.min(100, (done / total) * 100) : 0
   $('bar').style.width = `${pct.toFixed(1)}%`
-  $('pct').textContent = `${Math.round(pct)}%`
-  $('detail').textContent = unit === 'bytes'
-    ? `${(done / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB`
+  $('vizPct').textContent = `${Math.round(pct)}%`
+  $('vizDetail').textContent = unit === 'bytes'
+    ? `${(done / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB downloaded`
     : `${(done / RATE).toFixed(1)} / ${(total / RATE).toFixed(1)} s of audio`
 }
 
-function finish(phase, detail) {
-  $('phase').textContent = phase
-  $('detail').textContent = detail
-  $('pct').textContent = '100%'
-  $('bar').style.width = '100%'
-  wave.style.opacity = '0.25'
-}
-
-/* -------------------------------------------------------------- the model --- */
-let modelPromise = null
-
 function ensureModel() {
-  if (modelState === 'ready') return Promise.resolve()
+  if (modelReady) return Promise.resolve()
   if (modelPromise) return modelPromise
   setStatus('loading', 'LOADING MODEL')
   modelPromise = prepareEnhance({
     ortUrl: CONFIG.ortUrl ?? undefined,
     assetBase: CONFIG.assetBase ?? undefined,
-    onPhase: setPhase,
+    onPhase: (t) => { $('vizPhase').textContent = t },
     onProgress: (done, total) => progress(done, total, 'bytes'),
   }).then(() => {
+    modelReady = true
     setStatus('ready', 'MODEL READY')
+    $('viz').classList.add('ready')
+    $('vizPhase').textContent = 'Ready'
+    $('vizPct').textContent = '100%'
+    $('bar').style.width = '100%'
+    $('vizDetail').textContent = 'Model cached on this device — nothing is uploaded'
+    enableButtons()
   }).catch((err) => {
     setStatus('error', 'MODEL ERROR')
-    $('detail').textContent = err.message
+    $('vizPhase').textContent = 'Model failed to load'
+    $('vizDetail').textContent = err.message
     modelPromise = null
     throw err
   })
   return modelPromise
 }
 
-/* -------------------------------------------------------------- capability --- */
-const canRun = await enhanceSupported()
-$('pick').disabled = !canRun
-$('sample').disabled = !canRun
-$('start').disabled = !canRun
-if (!canRun) {
-  setStatus('error', 'WEBGPU UNAVAILABLE')
-  $('detail').textContent = 'This browser or device has no WebGPU adapter.'
+/* ------------------------------------------------------------- capability --- */
+const enableButtons = () => {
+  $('pick').disabled = !(canRun && modelReady)
+  $('sample').disabled = !(canRun && modelReady)
 }
 
-/* ---------------------------------------------------------------- file mode --- */
-function showBefore(samples) {
-  $('before').src = URL.createObjectURL(new Blob([encodeWav(samples, RATE)], { type: 'audio/wav' }))
+const canRun = await enhanceSupported()
+if (!canRun) {
+  setStatus('error', 'WEBGPU UNAVAILABLE')
+  $('vizPhase').textContent = 'This browser has no WebGPU'
+  $('vizDetail').textContent = 'Use Chrome or Edge 113+ on a device with a GPU adapter.'
+} else {
+  // Start loading immediately on page load; no user gesture is needed.
+  ensureModel().catch(() => {})
 }
+enableButtons()
+
+/* ------------------------------------------------------------ file mode --- */
+function showBefore(samples) {
+  const a = $('before')
+  a.src = URL.createObjectURL(new Blob([encodeWav(samples, RATE)], { type: 'audio/wav' }))
+  a.muted = false
+  a.volume = 1
+  a.load()
+}
+
 function showAfter(samples) {
-  $('after').src = URL.createObjectURL(new Blob([encodeWav(samples, RATE)], { type: 'audio/wav' }))
-  $('download').innerHTML = `<a href="${$('after').src}" download="voicefixer-enhanced.wav">Download enhanced WAV ↓</a>`
+  const a = $('after')
+  a.src = URL.createObjectURL(new Blob([encodeWav(samples, RATE)], { type: 'audio/wav' }))
+  a.muted = false
+  a.volume = 1
+  a.load()
+  const link = $('dlLink')
+  link.href = a.src
+  link.setAttribute('download', 'audio-enhanced.wav')
 }
 
 async function to48k(bytes) {
@@ -111,30 +152,30 @@ async function to48k(bytes) {
     await ctx.close()
   }
   if (sr === RATE) return new Float32Array(audio)
-  return resampleAt(new Float32Array(audio), sr, RATE, 0, Math.round(audio.length * RATE / sr))
+  return resampleAt(new Float32Array(audio), sr, RATE, 0, Math.round((audio.length * RATE) / sr))
 }
 
-let fileBusy = false
+let busy = false
 
 async function runFile(bytes, label) {
-  if (fileBusy) return
-  fileBusy = true
+  if (busy) return
+  busy = true
   $('players').classList.add('hidden')
   $('pick').disabled = true
   $('sample').disabled = true
   try {
-    busy('Decoding audio', label)
+    $('vizPhase').textContent = 'Decoding audio'
+    $('vizDetail').textContent = label
     const x = await to48k(bytes)
+    if (!x.length) throw new Error('That file decoded to no audio.')
 
-    busy('Loading model', 'First run caches ~224 MB')
     await ensureModel()
 
-    busy('Enhancing speech')
+    $('vizPhase').textContent = 'Enhancing speech'
     const enhancer = await createEnhancer({
       peak: peakOf(x),
       ortUrl: CONFIG.ortUrl ?? undefined,
       assetBase: CONFIG.assetBase ?? undefined,
-      onPhase: setPhase,
     })
     const pieces = []
     const step = Math.round(0.25 * RATE)
@@ -150,18 +191,24 @@ async function runFile(bytes, label) {
     let off = 0
     for (const p of pieces) { y.set(p, off); off += p.length }
 
+    // Never hand back a silent file.
+    const outPeak = peakOf(y)
+    if (y.length < RATE * 0.1) throw new Error(`Output was too short (${y.length} samples).`)
+    if (outPeak < 1e-3) throw new Error('The model returned silence. Reload the page and try again.')
+
     showBefore(x)
     showAfter(y)
     $('players').classList.remove('hidden')
-    finish(`Done · ${label}`, `${y.length} samples @ 48 kHz`)
+    $('vizPhase').textContent = 'Done'
+    $('vizPct').textContent = '100%'
+    $('vizDetail').textContent = `${(y.length / RATE).toFixed(2)} s · 48 kHz mono · peak ${outPeak.toFixed(2)}`
   } catch (err) {
-    $('phase').textContent = 'Error'
-    $('detail').textContent = err.message
+    $('vizPhase').textContent = 'Error'
+    $('vizDetail').textContent = err.message
     console.error(err)
   } finally {
-    fileBusy = false
-    $('pick').disabled = !canRun
-    $('sample').disabled = !canRun
+    busy = false
+    enableButtons()
   }
 }
 
@@ -171,166 +218,11 @@ $('file').onchange = async (e) => {
   if (f) await runFile(await f.arrayBuffer(), f.name)
 }
 $('sample').onclick = async () => {
-  busy('Fetching sample', 'Sean · Kecil TTS')
+  $('vizPhase').textContent = 'Fetching sample'
   const res = await fetch(new URL('../samples/sean-degraded.wav', import.meta.url))
-  if (!res.ok) { $('detail').textContent = `Sample fetch failed: ${res.status}`; return }
+  if (!res.ok) {
+    $('vizDetail').textContent = `Sample fetch failed: ${res.status}`
+    return
+  }
   await runFile(await res.arrayBuffer(), 'Sean sample')
 }
-
-/* ---------------------------------------------------------------- live mode --- */
-let ctx = null, node = null, mic = null, filter = null, running = false, raf = 0
-
-function workletURL() {
-  const code = `
-class Capture extends AudioWorkletProcessor {
-  constructor() {
-    super()
-    this.buf = new Float32Array(0)
-    this.play = new Float32Array(0)
-    this.port.onmessage = (e) => {
-      if (e.data.type === 'audio') {
-        const chunk = e.data.samples
-        const next = new Float32Array(this.play.length + chunk.length)
-        next.set(this.play); next.set(chunk, this.play.length)
-        this.play = next
-      } else if (e.data.type === 'reset') {
-        this.play = new Float32Array(0)
-        this.buf = new Float32Array(0)
-      }
-    }
-  }
-  process(inputs, outputs) {
-    const input = inputs[0] && inputs[0][0]
-    const output = outputs[0] && outputs[0][0]
-    if (input && input.length) {
-      const next = new Float32Array(this.buf.length + input.length)
-      next.set(this.buf); next.set(input, this.buf.length)
-      this.buf = next
-      const block = ${Math.round(0.25 * RATE)}
-      while (this.buf.length >= block) {
-        const piece = this.buf.slice(0, block)
-        this.buf = this.buf.slice(block)
-        this.port.postMessage({ type: 'capture', samples: piece })
-      }
-    }
-    if (output) {
-      output.fill(0)
-      const n = Math.min(output.length, this.play.length)
-      for (let i = 0; i < n; i++) output[i] = this.play[i]
-      if (n) this.play = this.play.slice(n)
-    }
-    return true
-  }
-}
-registerProcessor('vf-capture', Capture)
-`
-  return URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
-}
-
-async function startLive() {
-  $('start').disabled = true
-  try {
-    busy('Requesting microphone')
-    mic = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, sampleRate: RATE, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    })
-
-    busy('Loading model', 'First run caches ~224 MB')
-    await ensureModel()
-
-    ctx = new AudioContext({ sampleRate: RATE })
-    if (ctx.state === 'suspended') await ctx.resume()
-    await ctx.audioWorklet.addModule(workletURL())
-
-    const enhancer = await createEnhancer({
-      peak: 0.5,
-      ortUrl: CONFIG.ortUrl ?? undefined,
-      assetBase: CONFIG.assetBase ?? undefined,
-    })
-    filter = createStreamFilter({
-      runChunk: (x) => enhancer.push(x),
-      blockSeconds: 0.25,
-      onStats: ({ buffered, latencySeconds }) => {
-        $('lat').textContent = `${latencySeconds.toFixed(1)} s`
-        $('buf').textContent = `${(buffered / RATE).toFixed(2)} s`
-        $('chunks').textContent = String(filter.chunks)
-      },
-    })
-
-    const source = ctx.createMediaStreamSource(mic)
-    node = new AudioWorkletNode(ctx, 'vf-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 })
-
-    // Blocks arrive faster than the model finishes: serialise so the stitcher
-    // is never re-entered and audio stays in order.
-    let pipeline = Promise.resolve()
-    node.port.onmessage = (e) => {
-      if (e.data.type !== 'capture') return
-      const block = new Float32Array(e.data.samples)
-      pipeline = pipeline.then(async () => {
-        if (!running) return
-        const t0 = performance.now()
-        const out = await filter.push(block)
-        $('rtf').textContent = ((performance.now() - t0) / ((block.length / RATE) * 1000)).toFixed(2)
-        if (out.length && node) node.port.postMessage({ type: 'audio', samples: out }, [out.buffer])
-      }).catch((err) => {
-        console.error(err)
-        $('phase').textContent = `Filter error: ${err.message}`
-      })
-    }
-    source.connect(node).connect(ctx.destination)
-
-    const analyser = ctx.createAnalyser()
-    analyser.fftSize = 1024
-    source.connect(analyser)
-    const data = new Float32Array(analyser.fftSize)
-    const tick = () => {
-      if (!running) return
-      analyser.getFloatTimeDomainData(data)
-      let peak = 0
-      for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]))
-      $('level').style.width = `${Math.min(100, peak * 140).toFixed(0)}%`
-      raf = requestAnimationFrame(tick)
-    }
-
-    running = true
-    $('stop').disabled = false
-    finish('Listening', 'Speak, then wait ~3.5 s for the restored voice')
-    tick()
-  } catch (err) {
-    $('phase').textContent = 'Error'
-    $('detail').textContent = err.message
-    console.error(err)
-    stopLive()
-  }
-}
-
-function stopLive() {
-  running = false
-  cancelAnimationFrame(raf)
-  $('stop').disabled = true
-  $('start').disabled = !canRun
-  if (node) { node.port.postMessage({ type: 'reset' }); node.disconnect(); node = null }
-  if (mic) { for (const t of mic.getTracks()) t.stop(); mic = null }
-  if (ctx) { ctx.close(); ctx = null }
-  filter = null
-  $('level').style.width = '0%'
-  $('loader').classList.add('hidden')
-  $('phase').textContent = ''
-}
-
-$('start').onclick = startLive
-$('stop').onclick = stopLive
-
-/* ------------------------------------------------------------------ modes --- */
-function selectMode(live) {
-  $('modeFile').setAttribute('aria-selected', String(!live))
-  $('modeLive').setAttribute('aria-selected', String(live))
-  $('filePane').classList.toggle('hidden', live)
-  $('livePane').classList.toggle('hidden', !live)
-  $('players').classList.add('hidden')
-  $('loader').classList.add('hidden')
-  if (!live) stopLive()
-}
-
-$('modeFile').onclick = () => selectMode(false)
-$('modeLive').onclick = () => selectMode(true)
