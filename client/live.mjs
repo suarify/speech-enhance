@@ -24,33 +24,8 @@ $('start').disabled = !ready
 if (!ready) setStatus('WebGPU unavailable — the live filter needs it.')
 
 function buildWorklet() {
-  // Inline worklet: capture input frames, play back whatever has been sent back.
+  // Inline worklet: pack input into fixed blocks, play back what comes back.
   const code = `
-class Tap extends AudioWorkletProcessor {
-  constructor() {
-    super()
-    this.in = new Float32Array(0)
-    this.out = new Float32Array(0)
-    this.port.onmessage = (e) => {
-      if (e.data.type === 'audio') {
-        const chunk = e.data.samples
-        const next = new Float32Array(this.out.length + chunk.length)
-        next.set(this.out); next.set(chunk, this.out.length)
-        this.out = next
-      } else if (e.data.type === 'reset') {
-        this.out = new Float32Array(0)
-      }
-    }
-  }
-  process(inputs) {
-    const ch = inputs[0] && inputs[0][0]
-    if (ch && ch.length) {
-      this.in = new Float32Array(ch)   // one block per call is enough to ship
-    }
-    return true
-  }
-}
-// AudioWorkletProcessor that buffers input and emits packed blocks
 class Capture extends AudioWorkletProcessor {
   constructor() {
     super()
@@ -104,6 +79,7 @@ async function start() {
       audio: { channelCount: 1, sampleRate: RATE, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     })
     ctx = new AudioContext({ sampleRate: RATE })
+    if (ctx.state === 'suspended') await ctx.resume()
     await ctx.audioWorklet.addModule(buildWorklet())
 
     setStatus('Loading model (first run caches ~224 MB)…')
@@ -121,13 +97,24 @@ async function start() {
 
     const source = ctx.createMediaStreamSource(stream)
     node = new AudioWorkletNode(ctx, 'vf-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 })
-    node.port.onmessage = async (e) => {
+
+    // Blocks arrive faster than the model finishes: serialise every push so the
+    // stitcher is never entered twice, and keep audio in order.
+    let pipeline = Promise.resolve()
+    node.port.onmessage = (e) => {
       if (e.data.type !== 'capture') return
-      const t0 = performance.now()
-      const out = await filter.push(new Float32Array(e.data.samples))
-      const ms = performance.now() - t0
-      $('rtf').textContent = (ms / (e.data.samples.length / RATE * 1000)).toFixed(2)
-      if (out.length) node.port.postMessage({ type: 'audio', samples: out }, [out.buffer])
+      const block = new Float32Array(e.data.samples)
+      pipeline = pipeline.then(async () => {
+        if (!running) return
+        const t0 = performance.now()
+        const out = await filter.push(block)
+        const ms = performance.now() - t0
+        $('rtf').textContent = (ms / ((block.length / RATE) * 1000)).toFixed(2)
+        if (out.length && node) node.port.postMessage({ type: 'audio', samples: out }, [out.buffer])
+      }).catch((err) => {
+        console.error(err)
+        setStatus(`Filter error: ${err.message}`)
+      })
     }
     source.connect(node).connect(ctx.destination)
 
