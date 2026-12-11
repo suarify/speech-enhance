@@ -81,7 +81,9 @@ async function main() {
   for (const dir of ['client', 'src', 'samples', 'LICENSE']) {
     await copyTree(join(ROOT, dir), join(DIST, dir))
   }
-  console.log('copied client, src, samples, LICENSE')
+  // robots.txt / sitemap.xml / llms.txt must sit at the site root.
+  await copyTree(join(ROOT, 'public'), DIST)
+  console.log('copied client, src, samples, LICENSE, public')
 
   console.log('vendoring ONNX Runtime (pinned)')
   const assets = JSON.parse(await readFile(join(ROOT, 'scripts', 'assets-or-ort.json'), 'utf8').catch(() => '{}'))

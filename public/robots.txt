@@ -1,0 +1,8 @@
+# SpeechEnhance by Suarify
+# https://speech-enhance.suarify.my
+
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://speech-enhance.suarify.my/sitemap.xml

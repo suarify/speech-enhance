@@ -3,6 +3,12 @@ speech-enhance.suarify.my:443 {
         issuer acme
     }
     encode gzip
+
+    # Cloud mode: server-side enhancement for browsers without WebGPU.
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8199
+    }
+
     handle /weights/* {
         header Content-Type application/octet-stream
         header Cache-Control "public, max-age=31536000, immutable"

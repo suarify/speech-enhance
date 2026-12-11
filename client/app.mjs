@@ -7,6 +7,35 @@ const RATE = 48000
 const MAX_RECORD_SECONDS = 600
 const $ = (id) => document.getElementById(id)
 
+/* ------------------------------------------------------------------ logger --- */
+const logBuf = []
+
+function log(msg) {
+  const line = `${new Date().toISOString().slice(11, 23)}  ${msg}`
+  logBuf.push(line)
+  if (logBuf.length > 300) logBuf.shift()
+  $('log').textContent = logBuf.join('\n')
+  console.info('[speechenhance]', msg)
+}
+
+window.addEventListener('error', (e) => log(`ERROR ${e.message} at ${e.filename}:${e.lineno}`))
+window.addEventListener('unhandledrejection', (e) => log(`REJECTION ${e.reason?.message ?? e.reason}`))
+
+$('copyLog').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(logBuf.join('\n'))
+    $('copyLog').textContent = 'Copied'
+    setTimeout(() => { $('copyLog').textContent = 'Copy log' }, 1200)
+  } catch (err) {
+    log(`clipboard failed: ${err.message}`)
+  }
+}
+$('clearLog').onclick = () => { logBuf.length = 0; $('log').textContent = '' }
+
+log(`page ${location.pathname}${location.search}`)
+log(`browser ${navigator.userAgent.slice(0, 90)}`)
+log(`secure context: ${isSecureContext}, online: ${navigator.onLine}`)
+
 /* ------------------------------------------------------------ status pill --- */
 function setStatus(state, text) {
   const el = $('status')
@@ -65,7 +94,6 @@ drawViz()
 let modelReady = false
 let modelPromise = null
 
-/* Record state (declared early: enableButtons reads it). */
 let recording = false
 let recCtx = null
 let recNode = null
@@ -87,16 +115,16 @@ function ensureModel() {
   if (modelReady) return Promise.resolve()
   if (modelPromise) return modelPromise
   setStatus('loading', 'LOADING MODEL')
+  log('loading model (offline)')
   modelPromise = prepareEnhance({
     ortUrl: CONFIG.ortUrl ?? undefined,
     assetBase: CONFIG.assetBase ?? undefined,
     backend,
-    onPhase: (t) => { $('vizPhase').textContent = t },
+    onPhase: (t) => { $('vizPhase').textContent = t; log(`phase: ${t}`) },
     onProgress: (done, total) => progress(done, total, 'bytes'),
   }).then(() => {
     modelReady = true
     setStatus('ready', backend === 'webgpu' ? 'MODEL READY · WEBGPU' : 'MODEL READY · CPU')
-    // The load animation has done its job: hide it.
     $('viz').classList.add('hidden')
     $('vizPhase').textContent = 'Ready'
     $('vizPct').textContent = '100%'
@@ -104,11 +132,13 @@ function ensureModel() {
     $('vizDetail').textContent = backend === 'webgpu'
       ? 'Model cached on this device. Nothing is uploaded.'
       : 'CPU backend: works everywhere, but much slower than WebGPU.'
+    log(`model ready, backend=${backend}`)
     enableButtons()
   }).catch((err) => {
     setStatus('error', 'MODEL ERROR')
     $('vizPhase').textContent = 'Model failed to load'
     $('vizDetail').textContent = err.message
+    log(`model error: ${err.message}`)
     modelPromise = null
     throw err
   })
@@ -116,25 +146,53 @@ function ensureModel() {
 }
 
 /* ------------------------------------------------------------- capability --- */
-const canRun = await enhanceSupported()
-const backend = canRun ? await preferredBackend() : 'wasm'
+const offlineCapable = await enhanceSupported()
+const backend = offlineCapable ? await preferredBackend() : 'wasm'
+let procMode = 'offline'
+
+log(`offline capable: ${offlineCapable}, backend: ${backend}`)
 
 function enableButtons() {
-  const on = canRun && modelReady
-  $('pick').disabled = !on
-  $('sample').disabled = !on
-  $('start').disabled = !on || recording
+  const ready = procMode === 'cloud' ? true : (offlineCapable && modelReady)
+  $('pick').disabled = !ready
+  $('sample').disabled = !ready
+  $('start').disabled = !ready || recording
 }
 
-if (!canRun) {
-  setStatus('error', 'UNSUPPORTED BROWSER')
-  $('vizPhase').textContent = 'This browser cannot run the model'
-  $('vizDetail').textContent = 'Use Chrome or Edge 113+, or any browser with WebAssembly.'
-} else {
-  if (backend === 'wasm') {
-    $('vizPhase').textContent = 'Loading model (CPU mode, slow)'
-    $('vizDetail').textContent = 'No WebGPU here, using the CPU backend. Expect minutes per minute of audio.'
+function setProcMode(next, quiet = false) {
+  procMode = next
+  $('modeOffline').setAttribute('aria-pressed', String(next === 'offline'))
+  $('modeCloud').setAttribute('aria-pressed', String(next === 'cloud'))
+  log(`mode -> ${next}`)
+  if (next === 'cloud') {
+    if (player.playing) pause()
+    setStatus('ready', 'CLOUD MODE')
+    $('viz').classList.add('hidden')
+    $('track').classList.remove('busy')
+    $('bar').style.width = '0%'
+    $('vizPct').textContent = ''
+    $('vizPhase').textContent = 'Cloud mode'
+    $('vizDetail').textContent = 'Sent to our server for enhancement. No model download needed.'
+  } else {
+    $('vizPhase').textContent = modelReady ? 'Ready' : 'Loading model…'
+    $('vizDetail').textContent = modelReady
+      ? (backend === 'webgpu' ? 'Model cached on this device. Nothing is uploaded.' : 'CPU backend: works everywhere, but much slower than WebGPU.')
+      : 'Downloading the speech restoration model once, then it is cached'
+    if (modelReady) setStatus('ready', backend === 'webgpu' ? 'MODEL READY · WEBGPU' : 'MODEL READY · CPU')
+    else { setStatus('loading', 'LOADING MODEL'); if (!quiet) ensureModel().catch(() => {}) }
   }
+  enableButtons()
+}
+
+$('modeOffline').onclick = () => setProcMode('offline')
+$('modeCloud').onclick = () => setProcMode('cloud')
+
+if (!offlineCapable) {
+  log('no WebGPU and no WebAssembly, switching to cloud mode')
+  setProcMode('cloud', true)
+  $('vizPhase').textContent = 'Cloud mode'
+  $('vizDetail').textContent = 'This browser cannot run the model locally, so it uses our server.'
+} else {
   ensureModel().catch(() => {})
 }
 enableButtons()
@@ -151,7 +209,6 @@ const player = {
   playing: false,
   raf: 0,
   duration: 0,
-  label: '',
 }
 
 function audioCtx() {
@@ -281,9 +338,6 @@ function setMode(mode) {
   if (wasPlaying) start()
 }
 
-/**
- * Peak-normalise a clip so both versions play at the same usable level.
- */
 function normalizeForPlayback(samples, target = 0.9) {
   const peak = peakOf(samples)
   if (!(peak > 1e-6)) return samples
@@ -338,41 +392,70 @@ $('wave').onclick = (e) => {
 }
 window.addEventListener('resize', () => draw())
 
+/* ------------------------------------------------------------------ cloud --- */
+async function enhanceInCloud(x) {
+  $('track').classList.add('busy')
+  $('vizPhase').textContent = 'Enhancing on server'
+  $('vizPct').textContent = 'CLOUD'
+  const bytes = encodeWav(x, RATE)
+  const t0 = performance.now()
+  log(`cloud: uploading ${(bytes.byteLength / 1048576).toFixed(2)} MB`)
+  const res = await fetch('/api/enhance', {
+    method: 'POST',
+    headers: { 'Content-Type': 'audio/wav' },
+    body: bytes,
+  })
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    throw new Error(`Cloud enhance failed (${res.status}). ${text.slice(0, 160)}`)
+  }
+  const out = await res.arrayBuffer()
+  const ms = Math.round(performance.now() - t0)
+  log(`cloud: got ${(out.byteLength / 1024).toFixed(0)} kB in ${ms} ms`)
+  const decoded = decodeWav(out)
+  return decoded.audio
+}
+
 /* --------------------------------------------------------------- enhancing --- */
 async function enhanceBuffer(x, label, filename) {
   if (!x.length) throw new Error('Nothing to enhance, the input was empty.')
-  await ensureModel()
   if (peakOf(x) < 1e-3) throw new Error('That input is silent, so there is nothing to restore.')
 
-  $('vizPhase').textContent = 'Enhancing speech'
-  const enhancer = await createEnhancer({
-    peak: peakOf(x),
-    ortUrl: CONFIG.ortUrl ?? undefined,
-    assetBase: CONFIG.assetBase ?? undefined,
-    backend,
-  })
-  const pieces = []
-  const step = Math.round(0.25 * RATE)
-  for (let i = 0; i < x.length; i += step) {
-    const out = await enhancer.push(x.subarray(i, Math.min(i + step, x.length)))
-    if (out.length) pieces.push(out)
-    progress(Math.min(i + step, x.length), x.length, 'samples')
+  let y
+  if (procMode === 'cloud') {
+    y = await enhanceInCloud(x)
+    $('track').classList.remove('busy')
+  } else {
+    await ensureModel()
+    $('vizPhase').textContent = 'Enhancing speech'
+    const enhancer = await createEnhancer({
+      peak: peakOf(x),
+      ortUrl: CONFIG.ortUrl ?? undefined,
+      assetBase: CONFIG.assetBase ?? undefined,
+      backend,
+    })
+    const pieces = []
+    const step = Math.round(0.25 * RATE)
+    for (let i = 0; i < x.length; i += step) {
+      const out = await enhancer.push(x.subarray(i, Math.min(i + step, x.length)))
+      if (out.length) pieces.push(out)
+      progress(Math.min(i + step, x.length), x.length, 'samples')
+    }
+    const tail = await enhancer.flush()
+    if (tail.length) pieces.push(tail)
+    y = new Float32Array(pieces.reduce((n, p) => n + p.length, 0))
+    let off = 0
+    for (const p of pieces) { y.set(p, off); off += p.length }
+    log(`local: ${x.length} samples in, ${y.length} out (${backend})`)
   }
-  const tail = await enhancer.flush()
-  if (tail.length) pieces.push(tail)
-
-  const y = new Float32Array(pieces.reduce((n, p) => n + p.length, 0))
-  let off = 0
-  for (const p of pieces) { y.set(p, off); off += p.length }
 
   if (y.length < RATE * 0.1) throw new Error(`Output was too short (${y.length} samples).`)
-  if (peakOf(y) < 1e-3) throw new Error('The model returned silence. Reload the page and try again.')
+  if (peakOf(y) < 1e-3) throw new Error('The enhancement returned silence. Try another file.')
 
-  player.label = label
   setResult(x, y, filename)
   $('vizPhase').textContent = 'Done'
   $('vizPct').textContent = '100%'
-  $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · peak 0.90`
+  $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · ${procMode}`
 }
 
 /* ---------------------------------------------------------------- file mode --- */
@@ -384,7 +467,6 @@ async function to48k(bytes) {
     const ctx = new AudioContext()
     const decoded = await ctx.decodeAudioData(bytes.slice(0))
     sr = decoded.sampleRate
-    // Downmix by picking the loudest channel, never channel 0 blindly.
     let best = 0
     let bestEnergy = -1
     for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
@@ -397,7 +479,7 @@ async function to48k(bytes) {
     channel = best
     await ctx.close()
   }
-  if (channel > 0) console.info(`using channel ${channel} (loudest)`)
+  if (channel > 0) log(`using channel ${channel} (loudest)`)
   if (sr === RATE) return new Float32Array(audio)
   return resampleAt(new Float32Array(audio), sr, RATE, 0, Math.round((audio.length * RATE) / sr))
 }
@@ -410,14 +492,16 @@ async function runFile(bytes, label) {
   $('players').classList.add('hidden')
   enableButtons()
   try {
+    log(`file: ${label} (${(bytes.byteLength / 1024).toFixed(0)} kB)`)
     $('vizPhase').textContent = 'Decoding audio'
     $('vizDetail').textContent = label
     const x = await to48k(bytes)
     await enhanceBuffer(x, label, 'audio-enhanced.wav')
   } catch (err) {
+    $('track').classList.remove('busy')
     $('vizPhase').textContent = 'Error'
     $('vizDetail').textContent = err.message
-    console.error(err)
+    log(`error: ${err.message}`)
   } finally {
     busy = false
     enableButtons()
@@ -434,6 +518,7 @@ $('sample').onclick = async () => {
   const res = await fetch(new URL('../samples/sean-degraded.wav', import.meta.url))
   if (!res.ok) {
     $('vizDetail').textContent = `Sample fetch failed: ${res.status}`
+    log(`sample fetch failed ${res.status}`)
     return
   }
   await runFile(await res.arrayBuffer(), 'Sean sample')
@@ -474,7 +559,8 @@ registerProcessor('vf-capture', Capture)
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 async function startRecording() {
-  if (recording || !modelReady) return
+  if (recording) return
+  if (procMode === 'offline') await ensureModel()
   $('players').classList.add('hidden')
   try {
     $('vizPhase').textContent = 'Requesting microphone'
@@ -514,6 +600,7 @@ async function startRecording() {
     $('vizDetail').textContent = 'Speak now, press Stop when you are done'
     $('bar').style.width = '0%'
     $('vizPct').textContent = 'REC'
+    log('recording started')
 
     const loop = () => {
       if (!recording) return
@@ -531,7 +618,7 @@ async function startRecording() {
   } catch (err) {
     $('vizPhase').textContent = 'Microphone error'
     $('vizDetail').textContent = err.message
-    console.error(err)
+    log(`mic error: ${err.message}`)
     teardownRecording()
   }
 }
@@ -559,6 +646,7 @@ async function stopRecording() {
   const x = new Float32Array(total)
   let off = 0
   for (const c of chunks) { x.set(c, off); off += c.length }
+  log(`recording stopped: ${seconds.toFixed(1)} s`)
 
   if (total < RATE * 0.3) {
     $('vizPhase').textContent = 'Recording too short'
@@ -571,12 +659,12 @@ async function stopRecording() {
   try {
     await enhanceBuffer(x, `Recording · ${seconds.toFixed(1)} s`, 'recording-enhanced.wav')
   } catch (err) {
-    // Never lose a take: show the raw recording instead.
     setResult(x, x, 'recording-raw.wav')
     $('vizPhase').textContent = 'Enhancement failed'
     $('vizDetail').textContent = `${err.message} Raw recording kept.`
-    console.error(err)
+    log(`record enhance error: ${err.message}`)
   } finally {
+    $('track').classList.remove('busy')
     busy = false
     enableButtons()
   }
@@ -594,14 +682,6 @@ function selectMode(live) {
   $('filePane').classList.toggle('hidden', live)
   $('recordPane').classList.toggle('hidden', !live)
   $('players').classList.add('hidden')
-  if (!recording) {
-    $('vizPhase').textContent = modelReady ? 'Ready' : $('vizPhase').textContent
-    $('vizDetail').textContent = modelReady
-      ? (backend === 'webgpu'
-        ? 'Model cached on this device. Nothing is uploaded.'
-        : 'CPU backend: works everywhere, but much slower than WebGPU.')
-      : $('vizDetail').textContent
-  }
 }
 
 $('modeFile').onclick = () => selectMode(false)

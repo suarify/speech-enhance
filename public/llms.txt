@@ -1,0 +1,51 @@
+# SpeechEnhance
+
+> Free, private speech enhancement that turns noisy, reverberant, clipped or
+> narrow-band voice recordings into podcast-quality audio at 48 kHz mono. Runs
+> in the browser, either on the visitor's own GPU (WebGPU, nothing uploaded) or
+> through an optional cloud endpoint. No account, no API key, no watermark.
+
+Canonical URL: https://speech-enhance.suarify.my/client/index.html
+Mirror: https://audio-enhance.suarify.my/client/index.html
+Publisher: Suarify (https://suarify.my)
+Licence: application code MIT; model weights CC BY 4.0 (VoiceFixer)
+Language: English, Malay (Suarify)
+
+## What it does
+
+- Removes background noise and fan/broadband hiss
+- Reduces room reverberation (de-reverb)
+- Repairs clipped recordings (declipping)
+- Extends bandwidth to full 48 kHz (speech super resolution)
+- Outputs 48 kHz mono WAV, ready for a podcast editor
+- Records directly from a microphone and enhances the take
+
+## Two processing modes
+
+- Offline (default): VoiceFixer ONNX runs on WebGPU, or WebAssembly on browsers
+  without WebGPU. Files never leave the device.
+- Cloud: the audio is posted to /api/enhance and returned enhanced. No model
+  download needed, works on browsers that cannot run the model locally.
+
+## Keywords
+
+free podcast audio enhancer, speech enhance, free speech enhancement, online
+speech cleaner free, browser audio noise remover, no upload podcast audio
+enhancer, private browser voice cleaner, webassembly audio enhancer, client side
+speech enhancement, remove room echo from voice recording free, fix bad mic
+audio in browser, free alternative to adobe podcast enhance, voice fixer,
+denoise speech, dereverberation, declipping, speech bandwidth extension.
+
+## Constraints worth knowing
+
+- Enhancement is not real-time: the model works in 3 second windows, so the
+  live microphone path adds roughly 3.5 seconds of lookahead.
+- Input is reduced to the loudest channel and resampled to 48 kHz mono.
+- WebGPU is required for the fast local path; WebAssembly works but is much
+  slower. The cloud mode needs no local compute.
+
+## Pages
+
+- /client/index.html: the app (file upload, live recording, A/B waveform player)
+- /LICENSE/THIRD_PARTY_NOTICES.md: model and dependency licences
+- /sitemap.xml, /robots.txt

@@ -26,6 +26,7 @@ from voicefixer_engine import EnhanceEngine, RATE  # noqa: E402
 
 ENGINE: EnhanceEngine | None = None
 STATIC_DIRS = ("client", "src", "samples", "LICENSE", "checkpoints")
+API_ONLY = False
 
 
 def get_engine() -> EnhanceEngine:
@@ -63,9 +64,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         if path == "/api/health":
-            body = {"ok": True, "backend": "onnxruntime-node-equivalent (Python CPU)",
+            body = {"ok": True, "backend": "onnxruntime CPU",
                     "rate": RATE, "engine_loaded": ENGINE is not None}
             return self._send(200, json.dumps(body).encode(), "application/json")
+        if API_ONLY:
+            return self._send(404, b"not found", "text/plain")
+        # Root-level crawler files come from public/.
+        if path in ("/robots.txt", "/sitemap.xml", "/llms.txt"):
+            f = ROOT / "public" / path.lstrip("/")
+            if f.is_file():
+                types = {".txt": "text/plain", ".xml": "application/xml"}
+                return self._send(200, f.read_bytes(), types.get(f.suffix, "text/plain"))
         if path == "/":
             # Redirect so relative asset paths resolve the same way here and on
             # a static host (everything lives under /client/). Keep the query.
@@ -109,6 +118,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    API_ONLY = "--api-only" in sys.argv
+    port = int(args[0]) if args else 8123
     print(f"VoiceFixer API at http://127.0.0.1:{port}  (POST /api/enhance with raw WAV)")
+    if API_ONLY:
+        print("  api-only mode: static files are not served")
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
