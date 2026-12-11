@@ -17,7 +17,7 @@ function setStatus(state, text) {
   $('statusText').textContent = text
 }
 
-/* --------------------------------------------------- before/after waveform --- */
+/* --------------------------------------------------- load animation (once) --- */
 function mulberry32(seed) {
   return function () {
     seed |= 0
@@ -65,7 +65,7 @@ drawViz()
 let modelReady = false
 let modelPromise = null
 
-/* Record state is declared here because enableButtons() reads it. */
+/* Record state (declared early: enableButtons reads it). */
 let recording = false
 let recCtx = null
 let recNode = null
@@ -96,7 +96,8 @@ function ensureModel() {
   }).then(() => {
     modelReady = true
     setStatus('ready', backend === 'webgpu' ? 'MODEL READY · WEBGPU' : 'MODEL READY · CPU')
-    $('viz').classList.add('ready')
+    // The load animation has done its job: hide it.
+    $('viz').classList.add('hidden')
     $('vizPhase').textContent = 'Ready'
     $('vizPct').textContent = '100%'
     $('bar').style.width = '100%'
@@ -138,67 +139,206 @@ if (!canRun) {
 }
 enableButtons()
 
-/* ------------------------------------------------------------------- views --- */
-const revealPlayers = () => $('players').classList.remove('hidden')
-const hidePlayers = () => $('players').classList.add('hidden')
+/* --------------------------------------------------- waveform + A/B player --- */
+const player = {
+  ctx: null,
+  src: null,
+  buffers: { normal: null, enhanced: null },
+  peaks: { normal: null, enhanced: null },
+  mode: 'enhanced',
+  offset: 0,
+  startAt: 0,
+  playing: false,
+  raf: 0,
+  duration: 0,
+  label: '',
+}
 
-/* ------------------------------------------------------------ audio output --- */
+function audioCtx() {
+  if (!player.ctx) player.ctx = new AudioContext({ sampleRate: RATE })
+  if (player.ctx.state === 'suspended') player.ctx.resume()
+  return player.ctx
+}
+
+function peaksOf(samples, buckets = 700) {
+  const out = new Float32Array(buckets)
+  const per = Math.max(1, Math.floor(samples.length / buckets))
+  for (let b = 0; b < buckets; b++) {
+    let p = 0
+    const start = b * per
+    const end = Math.min(samples.length, start + per)
+    for (let i = start; i < end; i++) {
+      const a = Math.abs(samples[i])
+      if (a > p) p = a
+    }
+    out[b] = p
+  }
+  return out
+}
+
+function position() {
+  if (!player.playing) return player.offset
+  return Math.min(player.duration, player.offset + (audioCtx().currentTime - player.startAt))
+}
+
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+function updateTime() {
+  $('time').textContent = `${fmt(position())} / ${fmt(player.duration)}`
+}
+
+function draw() {
+  const c = $('wave')
+  const dpr = window.devicePixelRatio || 1
+  const w = c.clientWidth || 600
+  const h = 120
+  if (c.width !== Math.round(w * dpr)) {
+    c.width = Math.round(w * dpr)
+    c.height = Math.round(h * dpr)
+  }
+  const g = c.getContext('2d')
+  g.setTransform(dpr, 0, 0, dpr, 0, 0)
+  g.clearRect(0, 0, w, h)
+  const peaks = player.peaks[player.mode]
+  if (!peaks) return
+  const n = peaks.length
+  const mid = h / 2
+  const prog = player.duration ? Math.min(1, position() / player.duration) : 0
+  const bw = Math.max(1, (w / n) * 0.72)
+  for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) * (w / n)
+    const amp = Math.max(0.8, peaks[i] * (h * 0.45))
+    g.fillStyle = i / n <= prog ? '#000' : '#cfcfcf'
+    g.fillRect(x - bw / 2, mid - amp, bw, amp * 2)
+  }
+  g.fillStyle = '#000'
+  g.fillRect(prog * w, 0, 1.5, h)
+  updateTime()
+}
+
+function stopSource() {
+  if (player.src) {
+    try { player.src.onended = null; player.src.stop() } catch { /* already stopped */ }
+    try { player.src.disconnect() } catch { /* noop */ }
+    player.src = null
+  }
+}
+
+function start() {
+  const buf = player.buffers[player.mode]
+  if (!buf) return
+  const ctx = audioCtx()
+  if (player.offset >= player.duration - 0.01) player.offset = 0
+  stopSource()
+  const src = ctx.createBufferSource()
+  src.buffer = buf
+  src.connect(ctx.destination)
+  src.start(0, player.offset)
+  player.src = src
+  player.startAt = ctx.currentTime
+  player.playing = true
+  $('playIcon').innerHTML = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"></path>'
+  $('playBtn').setAttribute('aria-label', 'Pause')
+  tick()
+}
+
+function tick() {
+  if (!player.playing) return
+  if (position() >= player.duration) { pause(true); return }
+  draw()
+  player.raf = requestAnimationFrame(tick)
+}
+
+function pause(atEnd = false) {
+  const pos = atEnd ? 0 : position()
+  stopSource()
+  player.playing = false
+  cancelAnimationFrame(player.raf)
+  player.offset = Math.min(pos, player.duration)
+  $('playIcon').innerHTML = '<path d="M8 5v14l11-7z"></path>'
+  $('playBtn').setAttribute('aria-label', 'Play')
+  draw()
+}
+
+function seek(t) {
+  const wasPlaying = player.playing
+  if (wasPlaying) { stopSource(); player.playing = false; cancelAnimationFrame(player.raf) }
+  player.offset = Math.max(0, Math.min(player.duration - 0.01, t))
+  draw()
+  if (wasPlaying) start()
+}
+
+function setMode(mode) {
+  if (player.mode === mode) return
+  const wasPlaying = player.playing
+  const pos = position()
+  if (wasPlaying) { stopSource(); player.playing = false; cancelAnimationFrame(player.raf) }
+  player.mode = mode
+  player.offset = Math.min(pos, Math.max(0, player.duration - 0.01))
+  $('mNormal').setAttribute('aria-pressed', String(mode === 'normal'))
+  $('mEnhanced').setAttribute('aria-pressed', String(mode === 'enhanced'))
+  draw()
+  if (wasPlaying) start()
+}
+
 /**
- * Replace the <audio> node instead of mutating a reused one.
- *
- * Chrome can leave a media element silent (currentTime advances, no output)
- * when `src` is assigned while its container is display:none, or after several
- * blob swaps on the same element. A brand-new element each time avoids it.
- */
-function mountAudio(id, samples) {
-  const old = $(id)
-  const el = document.createElement('audio')
-  el.id = id
-  el.controls = true
-  el.preload = 'auto'
-  el.playsInline = true
-  el.muted = false
-  el.volume = 1
-  el.src = URL.createObjectURL(new Blob([encodeWav(samples, RATE)], { type: 'audio/wav' }))
-  el.addEventListener('error', () => {
-    const e = el.error
-    $('vizPhase').textContent = 'Playback error'
-    $('vizDetail').textContent = `Audio error ${e ? e.code : '?'} on the ${id} player - reload and try again.`
-  })
-  old.replaceWith(el)
-  return el
-}
-
-function showBefore(samples) {
-  mountAudio('before', samples)
-}
-
-function showAfter(samples, filename) {
-  const a = mountAudio('after', samples)
-  const link = $('dlLink')
-  link.href = a.src
-  link.setAttribute('download', filename)
-  link.title = `Download ${filename}`
-  $('dlMeta').textContent = `${filename} · ${(samples.length / RATE).toFixed(2)} s · 48 kHz mono WAV`
-}
-
-/* --------------------------------------------------------------- enhancing --- */
-/**
- * Peak-normalise a clip so both BEFORE and AFTER play back at a usable level.
+ * Peak-normalise a clip so both versions play at the same usable level.
  */
 function normalizeForPlayback(samples, target = 0.9) {
   const peak = peakOf(samples)
-  if (!(peak > 1e-6)) return { samples, gain: 1 }
+  if (!(peak > 1e-6)) return samples
   const gain = target / peak
-  if (gain > 0.98 && gain < 1.02) return { samples, gain: 1 }
+  if (gain > 0.98 && gain < 1.02) return samples
   const out = new Float32Array(samples.length)
   for (let i = 0; i < samples.length; i++) {
     const v = samples[i] * gain
     out[i] = v > 1 ? 1 : v < -1 ? -1 : v
   }
-  return { samples: out, gain }
+  return out
 }
 
+function setResult(beforeSamples, afterSamples, filename) {
+  const ctx = audioCtx()
+  const before = normalizeForPlayback(beforeSamples)
+  const after = normalizeForPlayback(afterSamples)
+
+  const mk = (samples) => {
+    const b = ctx.createBuffer(1, samples.length, RATE)
+    b.copyToChannel(samples, 0)
+    return b
+  }
+  player.buffers.normal = mk(before)
+  player.buffers.enhanced = mk(after)
+  player.peaks.normal = peaksOf(before)
+  player.peaks.enhanced = peaksOf(after)
+  player.duration = after.length / RATE
+  player.offset = 0
+  player.playing = false
+  player.mode = 'normal'
+  $('mNormal').setAttribute('aria-pressed', 'true')
+  $('mEnhanced').setAttribute('aria-pressed', 'false')
+
+  const link = $('dlLink')
+  link.href = URL.createObjectURL(new Blob([encodeWav(after, RATE)], { type: 'audio/wav' }))
+  link.setAttribute('download', filename)
+  link.title = `Download ${filename}`
+  $('dlMeta').textContent = `${filename} · ${player.duration.toFixed(2)} s · 48 kHz mono WAV`
+
+  $('players').classList.remove('hidden')
+  draw()
+  updateTime()
+}
+
+$('playBtn').onclick = () => (player.playing ? pause() : start())
+$('mNormal').onclick = () => setMode('normal')
+$('mEnhanced').onclick = () => setMode('enhanced')
+$('wave').onclick = (e) => {
+  const r = e.currentTarget.getBoundingClientRect()
+  seek(((e.clientX - r.left) / r.width) * player.duration)
+}
+window.addEventListener('resize', () => draw())
+
+/* --------------------------------------------------------------- enhancing --- */
 async function enhanceBuffer(x, label, filename) {
   if (!x.length) throw new Error('Nothing to enhance, the input was empty.')
   await ensureModel()
@@ -228,19 +368,11 @@ async function enhanceBuffer(x, label, filename) {
   if (y.length < RATE * 0.1) throw new Error(`Output was too short (${y.length} samples).`)
   if (peakOf(y) < 1e-3) throw new Error('The model returned silence. Reload the page and try again.')
 
-  // Normalise both clips to the same peak so A/B is fair and both are audible.
-  const before = normalizeForPlayback(x)
-  const after = normalizeForPlayback(y)
-
-  // Reveal the container BEFORE assigning src: a media element created inside a
-  // display:none subtree can end up silent in Chrome.
-  revealPlayers()
-  showBefore(before.samples)
-  showAfter(after.samples, filename)
+  player.label = label
+  setResult(x, y, filename)
   $('vizPhase').textContent = 'Done'
   $('vizPct').textContent = '100%'
-  const peak = peakOf(after.samples).toFixed(2)
-  $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · peak ${peak}`
+  $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · peak 0.90`
 }
 
 /* ---------------------------------------------------------------- file mode --- */
@@ -275,7 +407,7 @@ let busy = false
 async function runFile(bytes, label) {
   if (busy) return
   busy = true
-  hidePlayers()
+  $('players').classList.add('hidden')
   enableButtons()
   try {
     $('vizPhase').textContent = 'Decoding audio'
@@ -343,7 +475,7 @@ const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Ma
 
 async function startRecording() {
   if (recording || !modelReady) return
-  hidePlayers()
+  $('players').classList.add('hidden')
   try {
     $('vizPhase').textContent = 'Requesting microphone'
     $('vizDetail').textContent = 'Allow microphone access to record'
@@ -362,7 +494,6 @@ async function startRecording() {
       recChunks.push(chunk)
       recSamples += chunk.length
     }
-    // A muted sink keeps the graph pulling audio without monitoring it.
     const sink = recCtx.createGain()
     sink.gain.value = 0
     src.connect(recNode).connect(sink).connect(recCtx.destination)
@@ -380,11 +511,11 @@ async function startRecording() {
     $('recTime').classList.add('on')
     $('recTime').textContent = '00:00'
     $('vizPhase').textContent = 'Recording'
-    $('vizDetail').textContent = 'Speak now - press Stop when you are done'
+    $('vizDetail').textContent = 'Speak now, press Stop when you are done'
     $('bar').style.width = '0%'
     $('vizPct').textContent = 'REC'
 
-    const tick = () => {
+    const loop = () => {
       if (!recording) return
       analyser.getFloatTimeDomainData(data)
       let peak = 0
@@ -393,13 +524,10 @@ async function startRecording() {
       const secs = recSamples / RATE
       $('recTime').textContent = clock(secs)
       $('vizPct').textContent = clock(secs)
-      if (secs >= MAX_RECORD_SECONDS) {
-        stopRecording()
-        return
-      }
-      recRaf = requestAnimationFrame(tick)
+      if (secs >= MAX_RECORD_SECONDS) { stopRecording(); return }
+      recRaf = requestAnimationFrame(loop)
     }
-    tick()
+    loop()
   } catch (err) {
     $('vizPhase').textContent = 'Microphone error'
     $('vizDetail').textContent = err.message
@@ -411,7 +539,7 @@ async function startRecording() {
 function teardownRecording() {
   recording = false
   cancelAnimationFrame(recRaf)
-  if (recNode) { try { recNode.disconnect() } catch {} recNode = null }
+  if (recNode) { try { recNode.disconnect() } catch { /* noop */ } recNode = null }
   if (recMic) { for (const t of recMic.getTracks()) t.stop(); recMic = null }
   if (recCtx) { recCtx.close().catch(() => {}); recCtx = null }
   $('level').style.width = '0%'
@@ -434,21 +562,19 @@ async function stopRecording() {
 
   if (total < RATE * 0.3) {
     $('vizPhase').textContent = 'Recording too short'
-    $('vizDetail').textContent = `Captured ${seconds.toFixed(1)} s - record at least half a second.`
+    $('vizDetail').textContent = `Captured ${seconds.toFixed(1)} s, record at least half a second.`
     return
   }
 
   busy = true
-  hidePlayers()
+  $('players').classList.add('hidden')
   try {
     await enhanceBuffer(x, `Recording · ${seconds.toFixed(1)} s`, 'recording-enhanced.wav')
   } catch (err) {
-    // Never lose a take: keep the raw recording available.
-    revealPlayers()
-    showBefore(x)
-    showAfter(x, 'recording-raw.wav')
+    // Never lose a take: show the raw recording instead.
+    setResult(x, x, 'recording-raw.wav')
     $('vizPhase').textContent = 'Enhancement failed'
-    $('vizDetail').textContent = `${err.message} - raw recording kept, use the download button.`
+    $('vizDetail').textContent = `${err.message} Raw recording kept.`
     console.error(err)
   } finally {
     busy = false
@@ -462,15 +588,18 @@ $('stop').onclick = stopRecording
 /* ------------------------------------------------------------------- modes --- */
 function selectMode(live) {
   if (!live && recording) stopRecording()
+  if (player.playing) pause()
   $('modeFile').setAttribute('aria-selected', String(!live))
   $('modeLive').setAttribute('aria-selected', String(live))
   $('filePane').classList.toggle('hidden', live)
   $('recordPane').classList.toggle('hidden', !live)
-  hidePlayers()
+  $('players').classList.add('hidden')
   if (!recording) {
     $('vizPhase').textContent = modelReady ? 'Ready' : $('vizPhase').textContent
     $('vizDetail').textContent = modelReady
-      ? 'Model cached on this device - nothing is uploaded'
+      ? (backend === 'webgpu'
+        ? 'Model cached on this device. Nothing is uploaded.'
+        : 'CPU backend: works everywhere, but much slower than WebGPU.')
       : $('vizDetail').textContent
   }
 }
