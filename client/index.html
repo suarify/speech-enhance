@@ -9,80 +9,109 @@
   :root { --ink:#000; --paper:#fff; --mute:#6b6b6b; --line:#e4e4e4; }
   * { box-sizing:border-box; }
   html,body { margin:0; padding:0; }
-  body {
-    background:var(--paper); color:var(--ink);
-    font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
-    -webkit-font-smoothing:antialiased;
-  }
-  header {
-    display:flex; align-items:center; justify-content:space-between;
-    padding:26px clamp(20px,6vw,72px); border-bottom:1px solid var(--line);
-  }
-  .mark { font-size:30px; font-weight:700; letter-spacing:-.06em; }
+  body { background:var(--paper); color:var(--ink); font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; -webkit-font-smoothing:antialiased; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:26px clamp(18px,6vw,72px); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .mark { font-size:clamp(22px,4vw,30px); font-weight:700; letter-spacing:-.06em; }
   .mark span { font-weight:400; }
-  nav a { color:var(--ink); text-decoration:none; font-size:15px; margin-left:26px; border-bottom:1px solid var(--ink); padding-bottom:2px; }
-  main { max-width:1100px; margin:0 auto; padding:clamp(40px,8vw,100px) clamp(20px,6vw,72px) 60px; }
-  h1 { font-size:clamp(46px,9vw,104px); line-height:.96; letter-spacing:-.07em; font-weight:650; margin:0 0 26px; }
-  .lede { font-size:clamp(18px,2.4vw,26px); line-height:1.35; max-width:780px; margin:0 0 54px; color:#222; }
-  .panel { border:1px solid var(--ink); border-radius:16px; padding:28px; }
-  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
-  button {
-    font:inherit; font-size:18px; font-weight:550; padding:15px 30px;
-    border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--paper);
-    cursor:pointer; transition:transform .15s ease, opacity .15s ease;
-  }
-  button:hover:not(:disabled) { transform:translateY(-2px); }
-  button:disabled { opacity:.35; cursor:not-allowed; }
-  button.ghost { background:var(--paper); color:var(--ink); }
-  button.small { font-size:15px; padding:11px 20px; }
-  .subheader { font-size:13px; line-height:1.6; color:var(--mute); max-width:780px; margin:-12px 0 40px; }
-  .backend { font-size:14px; color:var(--mute); margin:22px 0 0; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
 
-  .loader { margin-top:30px; }
-  .hidden { display:none; }
-  .wave { height:70px; display:flex; align-items:center; gap:4px; overflow:hidden; }
-  .wave i {
-    display:block; width:5px; background:var(--ink); border-radius:3px;
-    animation:pulse 900ms ease-in-out infinite alternate;
-  }
+  .status { display:inline-flex; align-items:center; gap:9px; font-size:12px; font-weight:600; letter-spacing:.13em; border:1px solid var(--line); border-radius:999px; padding:9px 15px; white-space:nowrap; }
+  .status .dot { width:9px; height:9px; border-radius:50%; border:1.5px solid var(--ink); flex:none; }
+  .status.ready { border-color:var(--ink); }
+  .status.ready .dot { background:var(--ink); }
+  .status.loading .dot { animation:blink .9s ease-in-out infinite alternate; }
+  .status.error .dot { border-style:dashed; }
+  @keyframes blink { from { opacity:.15; } to { opacity:1; } }
+
+  main { max-width:1100px; margin:0 auto; padding:clamp(36px,7vw,88px) clamp(18px,6vw,72px) 60px; }
+  h1 { font-size:clamp(40px,8.5vw,96px); line-height:.96; letter-spacing:-.07em; font-weight:650; margin:0 0 24px; }
+  .lede { font-size:clamp(17px,2.3vw,24px); line-height:1.35; max-width:760px; margin:0 0 20px; color:#222; }
+  .subheader { font-size:13px; line-height:1.65; color:var(--mute); max-width:760px; margin:0 0 38px; }
+
+  .modes { display:inline-flex; border:1px solid var(--ink); border-radius:999px; padding:4px; gap:4px; margin-bottom:22px; }
+  .modes button { font:inherit; font-size:16px; font-weight:550; padding:11px 26px; border:0; border-radius:999px; background:transparent; color:var(--ink); cursor:pointer; }
+  .modes button[aria-selected="true"] { background:var(--ink); color:var(--paper); }
+
+  .panel { border:1px solid var(--ink); border-radius:16px; padding:26px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  button.action { font:inherit; font-size:17px; font-weight:550; padding:14px 28px; border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--paper); cursor:pointer; transition:transform .15s ease, opacity .15s ease; }
+  button.action.ghost { background:var(--paper); color:var(--ink); }
+  button.action.small { font-size:15px; padding:11px 20px; }
+  button.action:hover:not(:disabled) { transform:translateY(-2px); }
+  button.action:disabled { opacity:.32; cursor:not-allowed; transform:none; }
+  .hint { font-size:13px; color:var(--mute); margin:16px 0 0; }
+
+  .loader { margin-top:26px; }
+  .hidden { display:none !important; }
+  .wave { height:64px; display:flex; align-items:center; gap:4px; overflow:hidden; }
+  .wave i { display:block; width:5px; background:var(--ink); border-radius:3px; animation:pulse .9s ease-in-out infinite alternate; }
   @keyframes pulse { from { transform:scaleY(.25); } to { transform:scaleY(1); } }
-  .meta { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; font-weight:600; margin:14px 0 8px; }
-  .meta.sub { font-weight:400; font-size:13px; color:var(--mute); margin-top:9px; }
+  .meta { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; font-weight:600; margin:14px 0 8px; gap:16px; }
+  .meta .detail { font-weight:400; font-size:13px; color:var(--mute); margin-top:9px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
   .track { height:10px; background:var(--line); border-radius:999px; overflow:hidden; }
   #bar { height:100%; width:0%; background:var(--ink); border-radius:999px; transition:width .25s ease; }
 
-  .players { margin-top:58px; display:grid; gap:30px; }
-  .tag { display:inline-block; font-size:13px; font-weight:700; letter-spacing:.14em; margin-bottom:8px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:18px; margin-top:24px; }
+  .stat b { display:block; font-size:28px; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+  .stat span { font-size:11px; letter-spacing:.14em; color:var(--mute); }
+  .meter { height:8px; background:var(--line); border-radius:999px; overflow:hidden; margin-top:24px; }
+  #level { height:100%; width:0%; background:var(--ink); transition:width .08s linear; }
+
+  .players { margin-top:52px; display:grid; gap:26px; }
+  .tag { display:inline-block; font-size:12px; font-weight:700; letter-spacing:.16em; margin-bottom:9px; }
   audio { width:100%; height:54px; }
   #download a { color:var(--ink); font-size:17px; border-bottom:1px solid var(--ink); text-decoration:none; }
-  footer { border-top:1px solid var(--line); padding:26px clamp(20px,6vw,72px); font-size:13px; color:var(--mute); }
-  footer a { color:var(--ink); }
+
+  footer { border-top:1px solid var(--line); padding:26px clamp(18px,6vw,72px); font-size:13px; color:var(--mute); line-height:1.7; }
+  footer a, .subheader a { color:var(--ink); }
 </style>
 </head>
 <body>
 <header>
   <div class="mark">VOICEFIX<span>ER</span></div>
-  <nav><a href="./live.html">Live filter</a><a href="./compare.html">A/B listen</a></nav>
+  <div class="status" id="status"><span class="dot"></span><span id="statusText">MODEL NOT LOADED</span></div>
 </header>
 
 <main>
   <h1>Fix the voice.<br>Keep it yours.</h1>
-  <p class="lede">Speech restoration that runs entirely in your browser. No upload, no account — the model never leaves your device.</p>
-  <p class="subheader">VoiceFixer · ONNX on WebGPU. Free because inference runs on your own device — no API key, no per-minute fee. Your audio stays in this browser; all GPU work happens locally. Enhancing your speech to become podcast-level speech.</p>
+  <p class="lede">Restore speech to podcast level — from a file or straight from your microphone.</p>
+  <p class="subheader">VoiceFixer on ONNX + WebGPU. Free because it runs on your own device: no API key, no per-minute fee, no upload. Everything below happens inside this browser tab.</p>
+
+  <div class="modes" role="tablist">
+    <button id="modeFile" role="tab" aria-selected="true">File</button>
+    <button id="modeLive" role="tab" aria-selected="false">Live audio</button>
+  </div>
 
   <section class="panel">
-    <div class="row">
-      <button id="sample" class="small" disabled>Load Sean sample</button>
-      <button id="pick" class="ghost" disabled>Choose a WAV file</button>
-      <input id="file" type="file" accept="audio/*" hidden>
+    <div id="filePane">
+      <div class="row">
+        <button class="action" id="pick">Choose a WAV file</button>
+        <button class="action ghost small" id="sample">Load Sean sample</button>
+        <input id="file" type="file" accept="audio/*" hidden>
+      </div>
+      <p class="hint">WAV, or anything Chrome can decode. Output is 48 kHz mono.</p>
     </div>
+
+    <div id="livePane" class="hidden">
+      <div class="row">
+        <button class="action" id="start">Start microphone</button>
+        <button class="action ghost" id="stop" disabled>Stop</button>
+      </div>
+      <div class="meter"><div id="level"></div></div>
+      <div class="stats">
+        <div class="stat"><b id="lat">—</b><span>LOOKAHEAD</span></div>
+        <div class="stat"><b id="buf">—</b><span>BUFFERED</span></div>
+        <div class="stat"><b id="chunks">0</b><span>MODEL CALLS</span></div>
+        <div class="stat"><b id="rtf">—</b><span>REAL-TIME FACTOR</span></div>
+      </div>
+      <p class="hint">Headphones required. VoiceFixer works in 3-second windows, so live mode adds ~3.5 s of lookahead — it is a broadcast-style filter, not a call denoiser.</p>
+    </div>
+
     <div id="loader" class="loader hidden">
       <div class="wave" id="wave"></div>
       <div class="meta"><span id="phase">Starting…</span><span id="pct">0%</span></div>
       <div class="track"><div id="bar"></div></div>
-      <div class="meta sub"><span id="detail">Preparing local inference</span></div>
+      <div class="detail" id="detail">Preparing local inference</div>
     </div>
-    <p id="backend" class="backend">checking WebGPU…</p>
   </section>
 
   <section class="players hidden" id="players">
@@ -94,7 +123,7 @@
 
 <footer>
   Sean sample: synthetic speech by <a href="https://github.com/suarify/kecil-tts-js">Suarify Kecil TTS</a>.
-  VoiceFixer checkpoint: CC BY 4.0 — see <code>/LICENSE/</code>.
+  VoiceFixer checkpoint: CC BY 4.0 — see <code>/LICENSE/</code>. First run downloads ~224 MB once, then caches it.
 </footer>
 
 <script type="module" src="./app.mjs"></script>
