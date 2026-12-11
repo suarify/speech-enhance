@@ -154,6 +154,35 @@ VoiceFixer regenerates the most band content (its centroid drops furthest),
 DeepFilterNet is ~10–25× faster and causal, which is why it is the right choice
 for live audio.
 
+## Standalone on a static host (Chrome only)
+
+Everything except the "serve the files" step runs in the browser: no Python, no
+Node, no server-side inference. Build a self-contained bundle:
+
+```bash
+node scripts/build-static.mjs                 # runtime bundled, weights from CDN
+node scripts/build-static.mjs --with-weights  # + 234 MB checkpoint inside dist/
+python -m http.server 8124 --directory dist   # or any static host
+```
+
+`dist/` contains only static files: `client/`, `src/`, `samples/`, `LICENSE/`,
+and `vendor/` with a pinned ONNX Runtime build (the `.wasm` is 24 MB and must be
+served as `application/wasm`).
+
+Deploy by copying `dist/` to GitHub Pages, Cloudflare Pages, Netlify or S3.
+
+**Why it must be served over http(s):** WebGPU, ES modules, `AudioWorklet` and
+`getUserMedia` all require a secure context. `http://localhost` counts as
+secure; opening the files with `file://` does not work.
+
+**Weights size:** 234 MB is over GitHub Pages' 100 MB per-file limit, so either
+keep `--with-weights` off and serve the checkpoint from a CDN, or host it on
+Cloudflare R2 / S3 (both send permissive CORS).
+
+**Browser support:** Chrome/Edge 113+ for WebGPU. Firefox and Safari WebGPU
+support is partial, and the filter falls back to an error rather than silently
+degrading.
+
 ## Upload / API
 
 ```bash

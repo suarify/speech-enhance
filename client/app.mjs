@@ -1,6 +1,7 @@
-import { createEnhancer, enhanceSupported, prepareEnhance, peakOf } from '/src/browser.mjs'
-import { decodeWav, encodeWav } from '/src/wav.mjs'
-import { resampleAt } from '/src/resample.mjs'
+import { createEnhancer, enhanceSupported, prepareEnhance, peakOf } from '../src/browser.mjs'
+import { decodeWav, encodeWav } from '../src/wav.mjs'
+import { resampleAt } from '../src/resample.mjs'
+import { CONFIG } from './config.mjs'
 
 const RATE = 48000
 const $ = (id) => document.getElementById(id)
@@ -78,12 +79,19 @@ async function run(bytes, label) {
 
     busy('Downloading model', 'First run caches ~224 MB')
     await prepareEnhance({
+      ortUrl: CONFIG.ortUrl ?? undefined,
+      assetBase: CONFIG.assetBase ?? undefined,
       onPhase: setPhase,
       onProgress: (done, total) => progress(done, total, 'bytes'),
     })
 
     busy('Enhancing speech')
-    const enhancer = await createEnhancer({ peak: peakOf(x), onPhase: setPhase })
+    const enhancer = await createEnhancer({
+      peak: peakOf(x),
+      ortUrl: CONFIG.ortUrl ?? undefined,
+      assetBase: CONFIG.assetBase ?? undefined,
+      onPhase: setPhase,
+    })
     const pieces = []
     const step = Math.round(0.25 * RATE)
     const total = x.length
@@ -119,7 +127,7 @@ async function run(bytes, label) {
 
 $('sample').onclick = async () => {
   busy('Fetching sample', 'Sean · Kecil TTS')
-  const res = await fetch('/samples/sean-degraded.wav')
+  const res = await fetch(new URL('../samples/sean-degraded.wav', import.meta.url))
   if (!res.ok) { $('detail').textContent = `Sample fetch failed: ${res.status}`; return }
   await run(await res.arrayBuffer(), 'Sean sample')
 }

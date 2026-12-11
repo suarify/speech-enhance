@@ -27,6 +27,7 @@
     "test:checkpoint": "python scripts/test-enhance.py",
     "test:stream": "python scripts/test-stream.py",
     "compare": "python scripts/compare-backends.py",
+    "build:static": "node scripts/build-static.mjs",
     "dfn": "python scripts/dfn-enhance.py",
     "client": "python server/py/server.py",
     "server:py": "python server/py/server.py",

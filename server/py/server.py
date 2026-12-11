@@ -67,7 +67,14 @@ class Handler(BaseHTTPRequestHandler):
                     "rate": RATE, "engine_loaded": ENGINE is not None}
             return self._send(200, json.dumps(body).encode(), "application/json")
         if path == "/":
-            path = "/client/index.html"
+            # Redirect so relative asset paths resolve the same way here and on
+            # a static host (everything lives under /client/).
+            self.send_response(302)
+            self.send_header("Location", "/client/index.html")
+            self.send_header("Content-Length", "0")
+            self._cors()
+            self.end_headers()
+            return
         rel = path.lstrip("/")
         if not any(rel == d or rel.startswith(d + "/") for d in STATIC_DIRS):
             return self._send(404, b"not found", "text/plain")

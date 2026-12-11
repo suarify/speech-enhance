@@ -6,8 +6,9 @@
  * worklet's playback ring buffer. Playback is delayed by the filter's
  * lookahead so output stays aligned with input.
  */
-import { prepareEnhance, enhanceSupported } from '/src/browser.mjs'
-import { createStreamFilter } from '/src/stream-filter.mjs'
+import { prepareEnhance, enhanceSupported } from '../src/browser.mjs'
+import { createStreamFilter } from '../src/stream-filter.mjs'
+import { CONFIG } from './config.mjs'
 
 const RATE = 48000
 const $ = (id) => document.getElementById(id)
@@ -83,7 +84,7 @@ async function start() {
     await ctx.audioWorklet.addModule(buildWorklet())
 
     setStatus('Loading model (first run caches ~224 MB)…')
-    await prepareEnhance()
+    await prepareEnhance({ ortUrl: CONFIG.ortUrl ?? undefined, assetBase: CONFIG.assetBase ?? undefined })
 
     filter = createStreamFilter({
       runChunk: await makeRunChunk(),
@@ -144,9 +145,13 @@ async function start() {
 }
 
 async function makeRunChunk() {
-  const { createEnhancer, peakOf } = await import('/src/browser.mjs')
+  const { createEnhancer, peakOf } = await import('../src/browser.mjs')
   // A fixed mid-level peak keeps the stream's gain stable; the model is level-sensitive.
-  const enhancer = await createEnhancer({ peak: 0.5 })
+  const enhancer = await createEnhancer({
+    peak: 0.5,
+    ortUrl: CONFIG.ortUrl ?? undefined,
+    assetBase: CONFIG.assetBase ?? undefined,
+  })
   return (x) => enhancer.push(x)
 }
 
