@@ -21,15 +21,17 @@ scenes.forEach((_, i) => {
   dots.appendChild(b)
 })
 
+function slideWidth() {
+  // offsetWidth ignores the CSS transform, so scaled neighbours do not skew this
+  return scenes[0].offsetWidth
+}
 function slideStep() {
-  const w = scenes[0].getBoundingClientRect().width
   const gap = parseFloat(getComputedStyle(track).columnGap || getComputedStyle(track).gap) || 0
-  return w + gap
+  return slideWidth() + gap
 }
 
 function paint() {
-  const w = scenes[0].getBoundingClientRect().width
-  const offset = (viewport.clientWidth - w) / 2
+  const offset = (viewport.clientWidth - slideWidth()) / 2
   track.style.transform = `translateX(${offset - activeScene * slideStep()}px)`
   scenes.forEach((s, i) => s.classList.toggle('is-center', i === activeScene))
   ;[...dots.children].forEach((d, i) => d.setAttribute('aria-current', String(i === activeScene)))
