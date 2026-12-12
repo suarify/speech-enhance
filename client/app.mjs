@@ -118,7 +118,7 @@ function ensureModel() {
     ortUrl: CONFIG.ortUrl ?? undefined,
     wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined,
     assetBase: CONFIG.assetBase ?? undefined,
-    backend,
+    backend: forcedBackend ?? backend,
     onPhase: (t) => { $('vizPhase').textContent = t; log(`phase: ${t}`) },
     onProgress: (done, total) => progress(done, total, 'bytes'),
   }).then(() => {
@@ -151,6 +151,7 @@ const offlineCapable = await enhanceSupported()
 const backend = offlineCapable ? await preferredBackend() : 'wasm'
 let procMode = 'offline'
 let cloudToken = sessionStorage.getItem('se_cloud_token') || ''
+let forcedBackend = null
 
 const ok = (v) => v ? 'yes' : 'NO'
 const preflight = {
@@ -192,6 +193,15 @@ $('retryOffline').onclick = () => {
   ensureModel().catch(() => {})
 }
 $('failCloud').onclick = () => { clearFail(); setProcMode('cloud') }
+$('forceCpu').onclick = () => {
+  clearFail()
+  forcedBackend = 'wasm'
+  modelReady = false
+  modelPromise = null
+  log('retrying offline with forced CPU backend')
+  setProcMode('offline', true)
+  ensureModel().catch(() => {})
+}
 
 // A tab restored from the back/forward cache keeps a dead GPU device.
 window.addEventListener('pageshow', (e) => {

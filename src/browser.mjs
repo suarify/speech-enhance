@@ -55,7 +55,12 @@ async function loadBytes(opts = {}) {
   const supplied = opts.assets
   if (supplied) return typeof supplied === 'function' ? supplied() : supplied
   const base = (opts.assetBase ?? DEFAULT_ASSET_BASE).replace(/\/?$/, '/')
-  const cache = typeof caches !== 'undefined' ? await caches.open('voicefixer-assets-v1') : null
+  const cache = typeof caches !== 'undefined'
+    ? await caches.open('voicefixer-assets-v1').catch((e) => {
+      console.warn('[speechenhance] Cache API unavailable:', e.message)
+      return null
+    })
+    : null
   const parts = { graph: [0, 0], weights: [0, 0] }
   const report = () => opts.onProgress?.(
     parts.graph[0] + parts.weights[0], parts.graph[1] + parts.weights[1],
@@ -63,7 +68,7 @@ async function loadBytes(opts = {}) {
 
   const fetchOne = async (name, key) => {
     if (cache) {
-      const hit = await cache.match(name)
+      const hit = await cache.match(name).catch(() => null)
       if (hit) {
         const buf = await hit.arrayBuffer()
         parts[key] = [buf.byteLength, buf.byteLength]
@@ -78,7 +83,7 @@ async function loadBytes(opts = {}) {
       const buf = await res.arrayBuffer()
       parts[key] = [buf.byteLength, buf.byteLength || total]
       report()
-      if (cache) await cache.put(name, new Response(buf))
+      if (cache) await cache.put(name, new Response(buf)).catch((e) => console.warn(`[speechenhance] cache ${name} skipped:`, e.message))
       return buf
     }
     const reader = res.body.getReader()
@@ -96,14 +101,16 @@ async function loadBytes(opts = {}) {
     let off = 0
     for (const c of chunks) { out.set(c, off); off += c.length }
     const buf = out.buffer
-    if (cache) await cache.put(name, new Response(buf))
+    if (cache) await cache.put(name, new Response(buf)).catch((e) => console.warn(`[speechenhance] cache ${name} skipped:`, e.message))
     return buf
   }
 
   opts.onPhase?.('Downloading model graph')
   const graph = await fetchOne(GRAPH_FILE, 'graph')
+  opts.onPhase?.(`Model graph ready (${Math.round(graph.byteLength / 1024)} kB)`)
   opts.onPhase?.('Downloading model weights')
   const weights = await fetchOne(WEIGHTS_FILE, 'weights')
+  opts.onPhase?.(`Model weights ready (${Math.round(weights.byteLength / 1048576)} MB)`)
   return { graph, weights }
 }
 
@@ -119,6 +126,7 @@ async function createSession(bytes, opts = {}) {
   const ortUrl = backend === 'wasm' ? wasmOrtUrl : (opts.ortUrl ?? DEFAULT_ORT_URL)
   opts.onPhase?.(backend === 'webgpu' ? 'Preparing WebGPU session' : 'Preparing CPU session')
   let ort = await import(/* @vite-ignore */ ortUrl)
+  opts.onPhase?.('Runtime loaded')
 
   if (backend === 'wasm') {
     // Single-threaded fallback keeps it working without cross-origin isolation.
@@ -151,6 +159,7 @@ async function createSession(bytes, opts = {}) {
     session = await build('wasm')
   }
   activeBackend = backend
+  opts.onPhase?.(`Session created (${backend})`)
 
   let queue = Promise.resolve()
   const runOnce = async (x) => {
@@ -173,6 +182,7 @@ async function createSession(bytes, opts = {}) {
     activeBackend = backend
     await runOnce(new Float32Array(132300))
   }
+  opts.onPhase?.(`Model warmed up (${backend})`)
 
   return {
     run(x) {
