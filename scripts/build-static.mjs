@@ -121,9 +121,9 @@ async function main() {
   await writeFile(join(DIST, '.nojekyll'), '')
   await writeFile(
     join(DIST, 'index.html'),
-    `<!doctype html><meta charset="utf-8"><title>VoiceFixer</title>
-<meta http-equiv="refresh" content="0; url=./client/index.html">
-<a href="./client/index.html">Open VoiceFixer</a>
+    `<!doctype html><meta charset="utf-8"><title>SpeechEnhance</title>
+<script>location.replace('./client/index.html' + location.search)</script>
+<a href="./client/index.html">Open SpeechEnhance</a>
 `,
   )
 
