@@ -11,6 +11,7 @@ const $ = (id) => document.getElementById(id)
 const track = $('sceneTrack')
 const dots = $('sceneDots')
 const scenes = [...track.querySelectorAll('.scene')]
+let activeScene = 0
 
 scenes.forEach((_, i) => {
   const b = document.createElement('button')
@@ -19,34 +20,45 @@ scenes.forEach((_, i) => {
   dots.appendChild(b)
 })
 
-function nearest() {
-  const mid = track.scrollLeft + track.clientWidth / 2
-  let best = 0
-  let bestDist = Infinity
-  scenes.forEach((s, i) => {
-    const c = s.offsetLeft + s.offsetWidth / 2
-    const d = Math.abs(c - mid)
-    if (d < bestDist) { bestDist = d; best = i }
-  })
-  return best
+/** Content-space centre of a slide, independent of offsetParent. */
+function centreOf(el) {
+  const r = el.getBoundingClientRect()
+  const t = track.getBoundingClientRect()
+  return r.left - t.left + track.scrollLeft + r.width / 2
 }
 
 function paint() {
-  const active = nearest()
-  scenes.forEach((s, i) => s.classList.toggle('is-center', i === active))
-  ;[...dots.children].forEach((d, i) => d.setAttribute('aria-current', String(i === active)))
+  scenes.forEach((s, i) => s.classList.toggle('is-center', i === activeScene))
+  ;[...dots.children].forEach((d, i) => d.setAttribute('aria-current', String(i === activeScene)))
 }
 
 function goTo(i) {
-  const s = scenes[Math.max(0, Math.min(scenes.length - 1, i))]
-  track.scrollTo({ left: s.offsetLeft - (track.clientWidth - s.offsetWidth) / 2, behavior: 'smooth' })
+  activeScene = Math.max(0, Math.min(scenes.length - 1, i))
+  const el = scenes[activeScene]
+  const target = centreOf(el) - track.clientWidth / 2
+  track.scrollTo({ left: target, behavior: 'smooth' })
+  paint()
 }
 
-track.addEventListener('scroll', () => requestAnimationFrame(paint), { passive: true })
-$('scenePrev').onclick = () => goTo(nearest() - 1)
-$('sceneNext').onclick = () => goTo(nearest() + 1)
-window.addEventListener('resize', paint)
-requestAnimationFrame(paint)
+let scrollTimer = null
+track.addEventListener('scroll', () => {
+  if (scrollTimer) clearTimeout(scrollTimer)
+  scrollTimer = setTimeout(() => {
+    const mid = track.scrollLeft + track.clientWidth / 2
+    let best = 0
+    let bestDist = Infinity
+    scenes.forEach((s, i) => {
+      const d = Math.abs(centreOf(s) - mid)
+      if (d < bestDist) { bestDist = d; best = i }
+    })
+    if (best !== activeScene) { activeScene = best; paint() }
+  }, 120)
+}, { passive: true })
+
+$('scenePrev').onclick = () => goTo(activeScene - 1)
+$('sceneNext').onclick = () => goTo(activeScene + 1)
+window.addEventListener('resize', () => goTo(activeScene))
+paint()
 
 /* ------------------------------------------------------------------ logger --- */
 const logBuf = []
