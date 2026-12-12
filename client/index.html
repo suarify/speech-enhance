@@ -209,7 +209,13 @@
   .hidden { display:none !important; }
   #wave { display:block; width:100%; height:120px; cursor:pointer; touch-action:none; }
   .controls { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-top:12px; }
-  .playbtn { width:52px; height:52px; border-radius:50%; border:1px solid var(--ink); background:var(--ink); color:var(--paper); display:grid; place-items:center; cursor:pointer; flex:none; }
+  .wavewrap { position:relative; }
+  .playbtn { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:56px; height:56px;
+    border-radius:50%; border:1px solid rgba(255,255,255,.5); background:rgba(0,0,0,.55); color:#fff;
+    display:grid; place-items:center; cursor:pointer; flex:none; opacity:.85;
+    -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px);
+    transition:opacity .16s ease, transform .16s ease, background .16s ease; }
+  .playbtn:hover { opacity:1; background:rgba(0,0,0,.78); transform:translate(-50%,-50%) scale(1.05); }
   .playbtn svg { display:block; }
   .time { font:600 13px/1 ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--mute); font-variant-numeric:tabular-nums; }
   .toggle { display:inline-flex; align-items:center; gap:10px; }
@@ -320,11 +326,13 @@
       <p class="modal-sub">A 17 second Malay voice note recorded on a noisy street. Same audio, two versions - flip the switch while it plays.</p>
       <div class="demo-loading" id="demoLoading">Loading the pre-rendered sample...</div>
       <div id="demoBody" class="hidden">
-        <canvas id="demoWave" height="110" aria-label="Waveform, click to seek"></canvas>
-        <div class="controls">
+        <div class="wavewrap">
+          <canvas id="demoWave" height="110" aria-label="Waveform, click to seek"></canvas>
           <button class="playbtn" id="demoPlay" aria-label="Play">
-            <svg id="demoIcon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>
+            <svg id="demoIcon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>
           </button>
+        </div>
+        <div class="controls">
           <span class="time" id="demoTime">0:00 / 0:00</span>
           <div class="toggle">
             <span class="sw-label">Enhanced speech</span>
@@ -425,11 +433,13 @@
     </div>
 
     <div class="results hidden vf-space" id="players">
-      <canvas id="wave" height="120" aria-label="Waveform, click to seek"></canvas>
-      <div class="controls">
+      <div class="wavewrap">
+        <canvas id="wave" height="120" aria-label="Waveform, click to seek"></canvas>
         <button class="playbtn" id="playBtn" aria-label="Play">
-          <svg id="playIcon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>
+          <svg id="playIcon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>
         </button>
+      </div>
+      <div class="controls">
         <span class="time" id="time">0:00 / 0:00</span>
         <div class="toggle">
           <span class="sw-label">Enhanced speech</span>
