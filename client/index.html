@@ -105,11 +105,11 @@
   .cbtn.prev { left:-4px; }
   .cbtn.next { right:-4px; }
   .cbtn:hover { background:var(--ink); color:#fff; }
-  .cdots { display:flex; gap:7px; justify-content:center; margin-top:2px; }
+  .cdots { display:flex; gap:7px; justify-content:center; align-items:center; }
   .cdots button { width:7px; height:7px; padding:0; border-radius:50%; border:1px solid var(--ink); background:transparent; cursor:pointer; }
   .cdots button[aria-current="true"] { background:var(--ink); }
-  .scene-caption { text-align:center; font-size:10px; font-weight:600; letter-spacing:.16em; color:var(--mute); margin:10px 0 0; }
-  .try-row { display:flex; justify-content:center; margin-top:16px; }
+  .scene-caption { text-align:center; font-size:10px; font-weight:600; letter-spacing:.16em; color:var(--mute); margin:14px 0 0; }
+  .carousel-foot { display:flex; align-items:center; justify-content:center; gap:18px; margin:12px 0 0; flex-wrap:wrap; }
 
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:18px; z-index:50; }
   .modal-card { position:relative; width:min(94vw, 620px); max-height:92vh; overflow:auto; background:#fff; border-radius:18px; padding:24px; box-shadow:0 30px 80px rgba(0,0,0,.35); }
@@ -299,10 +299,13 @@
     </div>
     </div>
     <button class="cbtn next" id="sceneNext" aria-label="Next example">&#8250;</button>
-    <div class="cdots" id="sceneDots"></div>
-    <p class="scene-caption">BEFORE - NOISY STREET &middot; AFTER - RESTORED STUDIO VOICE</p>
-    <div class="try-row"><button class="action" id="tryDemo">Try it</button></div>
   </section>
+
+  <div class="carousel-foot">
+    <div class="cdots" id="sceneDots"></div>
+    <button class="action" id="tryDemo">Try it</button>
+  </div>
+  <p class="scene-caption">BEFORE - NOISY STREET &middot; AFTER - RESTORED STUDIO VOICE</p>
 
   <div class="modal hidden" id="demoModal" role="dialog" aria-modal="true" aria-labelledby="demoTitle">
     <div class="modal-card">
