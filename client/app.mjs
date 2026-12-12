@@ -7,6 +7,47 @@ const RATE = 48000
 const MAX_RECORD_SECONDS = 600
 const $ = (id) => document.getElementById(id)
 
+/* ------------------------------------------------------------- carousel --- */
+const track = $('sceneTrack')
+const dots = $('sceneDots')
+const scenes = [...track.querySelectorAll('.scene')]
+
+scenes.forEach((_, i) => {
+  const b = document.createElement('button')
+  b.setAttribute('aria-label', `Example ${i + 1}`)
+  b.onclick = () => goTo(i)
+  dots.appendChild(b)
+})
+
+function nearest() {
+  const mid = track.scrollLeft + track.clientWidth / 2
+  let best = 0
+  let bestDist = Infinity
+  scenes.forEach((s, i) => {
+    const c = s.offsetLeft + s.offsetWidth / 2
+    const d = Math.abs(c - mid)
+    if (d < bestDist) { bestDist = d; best = i }
+  })
+  return best
+}
+
+function paint() {
+  const active = nearest()
+  scenes.forEach((s, i) => s.classList.toggle('is-center', i === active))
+  ;[...dots.children].forEach((d, i) => d.setAttribute('aria-current', String(i === active)))
+}
+
+function goTo(i) {
+  const s = scenes[Math.max(0, Math.min(scenes.length - 1, i))]
+  track.scrollTo({ left: s.offsetLeft - (track.clientWidth - s.offsetWidth) / 2, behavior: 'smooth' })
+}
+
+track.addEventListener('scroll', () => requestAnimationFrame(paint), { passive: true })
+$('scenePrev').onclick = () => goTo(nearest() - 1)
+$('sceneNext').onclick = () => goTo(nearest() + 1)
+window.addEventListener('resize', paint)
+requestAnimationFrame(paint)
+
 /* ------------------------------------------------------------------ logger --- */
 const logBuf = []
 
