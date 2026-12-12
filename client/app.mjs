@@ -93,6 +93,7 @@ let modelReady = false
 let modelPromise = null
 
 let recording = false
+let busy = false
 let recCtx = null
 let recNode = null
 let recMic = null
@@ -138,7 +139,7 @@ function planFor(label) {
   if (label.startsWith('Preparing')) return { from: 35, to: 48, sec: label.includes('CPU') ? 5 : 2 }
   if (label.startsWith('Runtime loaded')) return { from: 48, to: 50, sec: 1 }
   if (label.startsWith('Session created')) return { from: 50, to: 55, sec: 1 }
-  if (label.startsWith('Warming up')) return { from: 55, to: 78, sec: backend === 'wasm' ? 12 : 5 }
+  if (label.startsWith('Warming up')) return { slide: true }
   if (label.startsWith('Probe passed')) return { from: 78, to: 80, sec: 1 }
   if (label.startsWith('Enhancing speech')) {
     const rtf = backend === 'wasm' ? 3 : 0.6
@@ -146,11 +147,25 @@ function planFor(label) {
   }
   return null
 }
+function startSliding(label) {
+  stopEstimate()
+  $('track').classList.remove('loading', 'busy')
+  $('track').classList.add('loading') // indeterminate slide, we cannot see inside ORT
+  const start = performance.now()
+  estTimer = setInterval(() => {
+    const s = Math.floor((performance.now() - start) / 1000)
+    const mins = s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`
+    $('vizDetail').textContent =
+      `${label} - ${mins} elapsed. First inference on a slower CPU can take minutes; later runs are fast.`
+  }, 250)
+}
+
 function onPhase(t) {
   $('vizPhase').textContent = t
   log(`phase: ${t}`)
   const plan = planFor(t)
-  if (plan) startEstimate(t, plan.from, plan.to, plan.sec)
+  if (plan?.slide) startSliding(t)
+  else if (plan) startEstimate(t, plan.from, plan.to, plan.sec)
   else { stopEstimate(); $('track').classList.add('loading') }
 }
 
@@ -283,9 +298,17 @@ window.addEventListener('pageshow', (e) => {
 
 function enableButtons() {
   const ready = procMode === 'cloud' ? !!cloudToken : (offlineCapable && modelReady)
-  $('pick').disabled = !ready
-  $('sample').disabled = !ready
-  $('start').disabled = !ready || recording
+  const canUse = ready && !busy && !recording
+  $('pick').disabled = !canUse
+  $('sample').disabled = !canUse
+  $('start').disabled = !canUse
+  const zone = $('dropZone')
+  if (zone) zone.classList.toggle('disabled', !canUse)
+}
+
+/** Should the drop zone currently accept anything? */
+function canAccept() {
+  return !$('pick').disabled && !busy && !recording
 }
 
 function showCloudGate(show, message) {
@@ -748,8 +771,7 @@ async function to48k(bytes) {
   return resampleAt(new Float32Array(audio), sr, RATE, 0, Math.round((audio.length * RATE) / sr))
 }
 
-let busy = false
-
+/* ---------------------------------------------------------------- file mode --- */
 async function runFile(bytes, label) {
   if (busy) return
   busy = true
@@ -781,6 +803,10 @@ const isAudio = (f) => f.type.startsWith('audio/') || /\.(wav|mp3|m4a|flac|ogg|a
 async function acceptFile(f) {
   $('fileError').textContent = ''
   if (!f) return
+  if (!canAccept()) {
+    $('fileError').textContent = 'Busy - wait for the current run to finish.'
+    return
+  }
   if (!isAudio(f)) {
     $('fileError').textContent = 'That is not an audio file. Use WAV, MP3, M4A, FLAC or OGG.'
     return
@@ -789,10 +815,10 @@ async function acceptFile(f) {
 }
 function resetZone() { zone.classList.remove('hover') }
 
-$('pick').onclick = (e) => { e.stopPropagation(); $('file').click() }
-zone.onclick = () => $('file').click()
+$('pick').onclick = (e) => { e.stopPropagation(); if (canAccept()) $('file').click() }
+zone.onclick = () => { if (canAccept()) $('file').click() }
 zone.onkeydown = (e) => {
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click() }
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (canAccept()) $('file').click() }
 }
 for (const ev of ['dragenter', 'dragover']) {
   zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add('hover') })
@@ -803,6 +829,7 @@ for (const ev of ['dragleave', 'dragend']) {
 zone.addEventListener('drop', async (e) => {
   e.preventDefault()
   resetZone()
+  if (!canAccept()) return
   const files = [...(e.dataTransfer?.files ?? [])]
   if (files.length === 0) return
   if (files.length > 1) {

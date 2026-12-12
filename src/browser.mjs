@@ -198,7 +198,7 @@ const yieldFrame = () => new Promise((resolve) => requestAnimationFrame(() => se
     return { peak, rms }
   }
 
-  opts.onPhase?.('Warming up model')
+  opts.onPhase?.('Warming up model - first inference compiles CPU kernels; slow on some devices, later runs are fast')
   await yieldFrame()
   const warmStart = performance.now()
   let result
