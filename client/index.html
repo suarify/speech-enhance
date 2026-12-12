@@ -99,7 +99,8 @@
   #bar { height:100%; width:0%; background:var(--ink); border-radius:999px; transition:width .25s ease; }
   .track.busy #bar, .track.loading #bar { position:absolute; width:35%; animation:slide 1.1s ease-in-out infinite alternate; transition:none; }
   .track.loading #bar { animation:slide .8s ease-in-out infinite alternate; }
-  @keyframes slide { from { left:0; } to { left:65%; } }
+  @keyframes slide { from { transform:translateX(0); } to { transform:translateX(185%); } }
+  .track.busy #bar, .track.loading #bar { will-change:transform; }
   .progress-detail { font-size:11px; color:var(--mute); margin-top:8px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
 
   .modes { display:inline-flex; border:1px solid var(--ink); border-radius:999px; padding:4px; gap:4px; margin-top:4px; margin-bottom:26px; }

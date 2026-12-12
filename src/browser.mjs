@@ -144,7 +144,12 @@ async function createSession(bytes, opts = {}) {
     logSeverityLevel: 3,
   })
 
+/** Let the browser paint the phase label before a long synchronous WASM call. */
+const yieldFrame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
+
   let session
+  const sessionStart = performance.now()
+  await yieldFrame()
   try {
     session = await build(backend)
   } catch (err) {
@@ -159,7 +164,9 @@ async function createSession(bytes, opts = {}) {
     session = await build('wasm')
   }
   activeBackend = backend
-  opts.onPhase?.(`Session created (${backend})`)
+  const sessionMs = Math.round(performance.now() - sessionStart)
+  opts.onPhase?.(`Session created (${backend}) in ${(sessionMs / 1000).toFixed(1)}s`)
+  console.info(`[speechenhance] session ${backend} in ${sessionMs} ms`)
 
   let queue = Promise.resolve()
   const runOnce = async (x) => {
@@ -192,6 +199,8 @@ async function createSession(bytes, opts = {}) {
   }
 
   opts.onPhase?.('Warming up model')
+  await yieldFrame()
+  const warmStart = performance.now()
   let result
   try {
     result = checkProbe(await runOnce(probe))
@@ -206,7 +215,8 @@ async function createSession(bytes, opts = {}) {
     activeBackend = backend
     result = checkProbe(await runOnce(probe))
   }
-  opts.onPhase?.(`Probe passed (${backend}, peak ${result.peak.toFixed(2)})`)
+  const warmMs = Math.round(performance.now() - warmStart)
+  opts.onPhase?.(`Probe passed (${backend}, peak ${result.peak.toFixed(2)}, ${(warmMs / 1000).toFixed(1)}s)`)
 
   return {
     run(x) {
