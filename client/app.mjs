@@ -34,16 +34,17 @@ function paint() {
 
 function goTo(i) {
   activeScene = Math.max(0, Math.min(scenes.length - 1, i))
-  const el = scenes[activeScene]
-  const target = centreOf(el) - track.clientWidth / 2
-  track.scrollTo({ left: target, behavior: 'smooth' })
   paint()
+  scenes[activeScene].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+  lockUntil = Date.now() + 700 // ignore scroll-derived updates while animating
 }
 
+let lockUntil = 0
 let scrollTimer = null
 track.addEventListener('scroll', () => {
   if (scrollTimer) clearTimeout(scrollTimer)
   scrollTimer = setTimeout(() => {
+    if (Date.now() < lockUntil) return
     const mid = track.scrollLeft + track.clientWidth / 2
     let best = 0
     let bestDist = Infinity
@@ -52,7 +53,7 @@ track.addEventListener('scroll', () => {
       if (d < bestDist) { bestDist = d; best = i }
     })
     if (best !== activeScene) { activeScene = best; paint() }
-  }, 120)
+  }, 140)
 }, { passive: true })
 
 $('scenePrev').onclick = () => goTo(activeScene - 1)
