@@ -537,23 +537,43 @@ async function enhanceInCloud(x) {
 }
 
 /* --------------------------------------------------------------- enhancing --- */
-/** Detect a GPU that "succeeded" but produced silence or unrelated noise. */
+/** Detect a GPU that "succeeded" but produced silence or unrelated noise.
+ *  VoiceFixer regenerates phase, so sample correlation is meaningless (it is
+ *  often negative on good output). Compare the energy envelope instead. */
+function rms(a) {
+  let s = 0
+  for (let i = 0; i < a.length; i++) s += a[i] * a[i]
+  return Math.sqrt(s / Math.max(1, a.length))
+}
+function envelopeOf(a, buckets = 200) {
+  const per = Math.max(1, Math.floor(a.length / buckets))
+  const out = []
+  for (let i = 0; i < a.length; i += per) {
+    let s = 0
+    const end = Math.min(a.length, i + per)
+    for (let j = i; j < end; j++) s += a[j] * a[j]
+    out.push(Math.sqrt(s / (end - i)))
+  }
+  return out
+}
+function corrOf(a, b) {
+  const n = Math.min(a.length, b.length)
+  let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0
+  for (let i = 0; i < n; i++) {
+    sa += a[i]; sb += b[i]; saa += a[i] * a[i]; sbb += b[i] * b[i]; sab += a[i] * b[i]
+  }
+  const den = Math.sqrt(Math.max(1e-12, (n * saa - sa * sa) * (n * sbb - sb * sb)))
+  return (n * sab - sa * sb) / den
+}
 function qualityOk(x, y) {
   if (y.length < x.length * 0.5) return false
   const ip = peakOf(x)
   const op = peakOf(y)
   if (op < 1e-4 || op < ip * 0.02) return false
-  const n = Math.min(x.length, y.length)
-  const step = Math.max(1, Math.floor(n / 12000))
-  let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0, count = 0
-  for (let i = 0; i < n; i += step) {
-    const a = x[i], b = y[i]
-    sa += a; sb += b; saa += a * a; sbb += b * b; sab += a * b; count++
-  }
-  const den = Math.sqrt(Math.max(1e-12, (count * saa - sa * sa) * (count * sbb - sb * sb)))
-  const corr = (count * sab - sa * sb) / den
-  log(`quality: inPeak=${ip.toFixed(3)} outPeak=${op.toFixed(3)} corr=${corr.toFixed(3)}`)
-  return corr > 0.12
+  const ec = corrOf(envelopeOf(x), envelopeOf(y))
+  const ratio = rms(y) / (rms(x) + 1e-9)
+  log(`quality: outPeak=${op.toFixed(3)} envCorr=${ec.toFixed(3)} rmsRatio=${ratio.toFixed(2)}`)
+  return ec > 0.35 && ratio > 0.03 && ratio < 30
 }
 
 async function runLocal(x, choice) {
