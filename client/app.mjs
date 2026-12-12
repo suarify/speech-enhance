@@ -100,13 +100,74 @@ let recChunks = []
 let recSamples = 0
 let recRaf = 0
 
-function progress(done, total, unit) {
-  const pct = total > 0 ? Math.min(100, (done / total) * 100) : 0
-  $('bar').style.width = `${pct.toFixed(1)}%`
+/* ------------------------------------------------- estimated progress model --- */
+let estTimer = null
+let estFrom = 0
+let estTo = 0
+let estStart = 0
+let estSeconds = 1
+let currentDuration = 0
+let bytesStart = 0
+
+function setBar(pct) {
+  $('bar').style.width = `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`
   $('vizPct').textContent = `${Math.round(pct)}%`
-  $('vizDetail').textContent = unit === 'bytes'
-    ? `${(done / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB downloaded`
-    : `${(done / RATE).toFixed(1)} / ${(total / RATE).toFixed(1)} s of audio`
+}
+function stopEstimate() {
+  if (estTimer) clearInterval(estTimer)
+  estTimer = null
+}
+function startEstimate(label, from, to, seconds) {
+  stopEstimate()
+  $('track').classList.remove('loading', 'busy')
+  estFrom = from; estTo = to; estSeconds = Math.max(0.3, seconds)
+  estStart = performance.now()
+  setBar(from)
+  estTimer = setInterval(() => {
+    const p = Math.min(1, (performance.now() - estStart) / (estSeconds * 1000))
+    setBar(from + (to - from) * p)
+    $('vizDetail').textContent = `${label} - about ${Math.max(0, Math.ceil(estSeconds * (1 - p)))}s left`
+  }, 200)
+}
+
+function planFor(label) {
+  if (label.startsWith('Preparing')) return { from: 35, to: 48, sec: label.includes('CPU') ? 5 : 2 }
+  if (label.startsWith('Runtime loaded')) return { from: 48, to: 50, sec: 1 }
+  if (label.startsWith('Session created')) return { from: 50, to: 55, sec: 1 }
+  if (label.startsWith('Warming up')) return { from: 55, to: 78, sec: backend === 'wasm' ? 12 : 5 }
+  if (label.startsWith('Probe passed')) return { from: 78, to: 80, sec: 1 }
+  if (label.startsWith('Enhancing speech')) {
+    const rtf = backend === 'wasm' ? 3 : 0.6
+    return { from: 80, to: 99, sec: Math.max(2, currentDuration * rtf) }
+  }
+  return null
+}
+function onPhase(t) {
+  $('vizPhase').textContent = t
+  log(`phase: ${t}`)
+  const plan = planFor(t)
+  if (plan) startEstimate(t, plan.from, plan.to, plan.sec)
+  else { stopEstimate(); $('track').classList.add('loading') }
+}
+
+function progress(done, total, unit) {
+  stopEstimate()
+  $('track').classList.remove('loading', 'busy')
+  const ratio = total > 0 ? Math.min(1, done / total) : 0
+  const now = performance.now()
+  if (unit === 'bytes') {
+    if (!bytesStart) bytesStart = now
+    setBar(5 + 30 * ratio)
+    const rate = done / Math.max(0.1, (now - bytesStart) / 1000)
+    const left = rate > 0 ? Math.ceil((total - done) / rate) : 0
+    $('vizDetail').textContent = `${(done / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB - about ${Math.max(0, left)}s left`
+  } else {
+    setBar(80 + 19 * ratio)
+    const rtf = backend === 'wasm' ? 3 : 0.6
+    const totalSec = Math.max(2, total / RATE * rtf)
+    const left = Math.max(0, Math.ceil(totalSec * (1 - ratio)))
+    $('vizDetail').textContent = `${(done / RATE).toFixed(1)} / ${(total / RATE).toFixed(1)} s of audio - about ${left}s left`
+  }
 }
 
 function ensureModel() {
@@ -114,24 +175,25 @@ function ensureModel() {
   if (modelPromise) return modelPromise
   setStatus('loading', 'LOADING MODEL')
   $('track').classList.add('loading')
+  bytesStart = 0
   log('loading model (offline)')
   modelPromise = prepareEnhance({
     ortUrl: CONFIG.ortUrl ?? undefined,
     wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined,
     assetBase: CONFIG.assetBase ?? undefined,
     backend: forcedBackend ?? backend,
-    onPhase: (t) => { $('vizPhase').textContent = t; log(`phase: ${t}`) },
+    onPhase,
     onProgress: (done, total) => progress(done, total, 'bytes'),
   }).then(() => {
     modelReady = true
+    stopEstimate()
     $('track').classList.remove('loading')
     // Never overwrite the cloud UI when the user switched modes while loading.
     if (procMode === 'offline') {
       setStatus('ready', backend === 'webgpu' ? 'MODEL READY · WEBGPU' : 'MODEL READY · CPU')
       $('viz').classList.add('hidden')
       $('vizPhase').textContent = 'Ready'
-      $('vizPct').textContent = '100%'
-      $('bar').style.width = '100%'
+      setBar(100)
       $('vizDetail').textContent = backend === 'webgpu'
         ? 'Model cached on this device. Nothing is uploaded.'
         : 'CPU backend: works everywhere, but much slower than WebGPU.'
@@ -239,6 +301,7 @@ function setProcMode(next, quiet = false) {
   log(`mode -> ${next}`)
   if (next === 'cloud') {
     if (player.playing) pause()
+    stopEstimate()
     setStatus('cloud', 'CLOUD MODE')
     $('track').classList.remove('loading')
     $('viz').classList.add('hidden')
@@ -500,6 +563,7 @@ window.addEventListener('resize', () => draw())
 
 /* ------------------------------------------------------------------ cloud --- */
 async function enhanceInCloud(x) {
+  stopEstimate()
   $('track').classList.add('busy')
   $('bar').style.width = ''
   $('vizPhase').textContent = 'Enhancing in the cloud'
@@ -647,9 +711,10 @@ async function enhanceBuffer(x, label, filename) {
   if (peakOf(y) < 1e-3) throw new Error('The enhancement returned silence. Try another file.')
 
   setResult(x, y, filename)
+  stopEstimate()
   $('progress').classList.add('done')
   $('vizPhase').textContent = 'Done'
-  $('vizPct').textContent = '100%'
+  setBar(100)
   $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · ${via}`
 }
 
@@ -692,6 +757,7 @@ async function runFile(bytes, label) {
     $('vizPhase').textContent = 'Decoding audio'
     $('vizDetail').textContent = label
     const x = await to48k(bytes)
+    currentDuration = x.length / RATE
     await enhanceBuffer(x, label, 'audio-enhanced.wav')
   } catch (err) {
     $('track').classList.remove('busy')
