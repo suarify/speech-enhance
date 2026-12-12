@@ -1,0 +1,43 @@
+"""Collect metrics for every bench output and emit bench/results.json."""
+import json
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+ROOT = Path(r"C:\workspace\voicefixer")
+OUT = ROOT / "bench" / "out"
+RATE = 48000
+
+LABELS = {
+    "input": "Input (degraded)",
+    "baseline-16k": "Baseline: 16 kHz round trip",
+    "voicefixer": "VoiceFixer (246 MB)",
+    "novasr": "NovaSR (0.2 MB)",
+    "lavasr": "LavaSR (52 MB)",
+    "hifiganbwe": "HiFiGAN-BWE (4 MB)",
+    "apbwe": "AP-BWE (114 MB)",
+}
+
+rows = []
+for p in sorted(OUT.glob("*.wav")):
+    x, sr = sf.read(p, dtype="float32")
+    x = np.asarray(x, dtype=np.float32)
+    spec = np.abs(np.fft.rfft(x))
+    f = np.fft.rfftfreq(len(x), 1 / sr)
+    total = float(np.sum(spec ** 2)) + 1e-12
+    rows.append({
+        "key": p.stem,
+        "file": f"out/{p.name}",
+        "label": LABELS.get(p.stem, p.stem),
+        "seconds": round(len(x) / sr, 2),
+        "peak": round(float(np.abs(x).max()), 2),
+        "rms_db": round(20 * np.log10(float(np.sqrt(np.mean(x ** 2))) + 1e-9), 1),
+        "centroid_hz": int(np.sum(spec * f) / (np.sum(spec) + 1e-12)),
+        "above_6k_pct": round(float(np.sum(spec[f > 6000] ** 2)) / total * 100, 2),
+    })
+
+order = list(LABELS)
+rows.sort(key=lambda r: order.index(r["key"]) if r["key"] in order else 99)
+(ROOT / "bench" / "results.json").write_text(json.dumps(rows, indent=2))
+print(json.dumps(rows, indent=2))

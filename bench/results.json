@@ -1,0 +1,72 @@
+[
+  {
+    "key": "input",
+    "file": "out/input.wav",
+    "label": "Input (degraded)",
+    "seconds": 13.7,
+    "peak": 0.92,
+    "rms_db": -20.4,
+    "centroid_hz": 5789,
+    "above_6k_pct": 3.67
+  },
+  {
+    "key": "baseline-16k",
+    "file": "out/baseline-16k.wav",
+    "label": "Baseline: 16 kHz round trip",
+    "seconds": 13.7,
+    "peak": 0.91,
+    "rms_db": -20.4,
+    "centroid_hz": 2159,
+    "above_6k_pct": 1.8
+  },
+  {
+    "key": "voicefixer",
+    "file": "out/voicefixer.wav",
+    "label": "VoiceFixer (246 MB)",
+    "seconds": 13.7,
+    "peak": 0.97,
+    "rms_db": -20.4,
+    "centroid_hz": 3730,
+    "above_6k_pct": 4.48
+  },
+  {
+    "key": "novasr",
+    "file": "out/novasr.wav",
+    "label": "NovaSR (0.2 MB)",
+    "seconds": 13.7,
+    "peak": 0.77,
+    "rms_db": -20.4,
+    "centroid_hz": 3806,
+    "above_6k_pct": 2.29
+  },
+  {
+    "key": "lavasr",
+    "file": "out/lavasr.wav",
+    "label": "LavaSR (52 MB)",
+    "seconds": 13.7,
+    "peak": 0.68,
+    "rms_db": -17.4,
+    "centroid_hz": 14277,
+    "above_6k_pct": 77.53
+  },
+  {
+    "key": "hifiganbwe",
+    "file": "out/hifiganbwe.wav",
+    "label": "HiFiGAN-BWE (4 MB)",
+    "seconds": 13.7,
+    "peak": 0.98,
+    "rms_db": -19.9,
+    "centroid_hz": 9851,
+    "above_6k_pct": 21.83
+  },
+  {
+    "key": "apbwe",
+    "file": "out/apbwe.wav",
+    "label": "AP-BWE (114 MB)",
+    "seconds": 13.7,
+    "peak": 0.98,
+    "rms_db": -18.0,
+    "centroid_hz": 15835,
+    "above_6k_pct": 91.15
+  }
+]
