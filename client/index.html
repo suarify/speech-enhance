@@ -102,7 +102,8 @@
   .modes button[aria-selected="true"] { background:var(--ink); color:var(--paper); }
 
   .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:18px; }
-  #filePane .row { margin-left:-8px; }
+  /* 25% more left indent than the previous -8px (about 14px -> 17px from card edge) */
+  #filePane .row, #recordPane .row { margin-left:-4px; }
   button.action { font:inherit; font-size:16px; font-weight:550; padding:13px 24px; border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--paper); cursor:pointer; transition:transform .15s ease, opacity .15s ease; }
   button.action.ghost { background:var(--paper); color:var(--ink); }
   button.action.micro { font-size:9px; font-weight:500; padding:6px 10px; border-color:var(--line); color:var(--mute); }
