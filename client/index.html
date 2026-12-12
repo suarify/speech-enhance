@@ -84,7 +84,14 @@
 
   .scenes { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:26px; }
   .scenes figure { margin:0; }
-  .scenes img { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; border:1px solid var(--line); border-radius:10px; }
+  .scenes img {
+  width:100%; aspect-ratio:16/9; object-fit:cover; display:block; border:0; border-radius:14px;
+  /* artsy: feathered edges instead of a hard border */
+  -webkit-mask-image:linear-gradient(to right, transparent, black 9%, black 91%, transparent), linear-gradient(to bottom, transparent, black 9%, black 91%, transparent);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(to right, transparent, black 9%, black 91%, transparent), linear-gradient(to bottom, transparent, black 9%, black 91%, transparent);
+  mask-composite:intersect;
+}
   .scenes figcaption { font-size:10px; font-weight:600; letter-spacing:.14em; color:var(--mute); margin-top:7px; }
   @media (max-width:640px) { .scenes { grid-template-columns:1fr; } }
 
