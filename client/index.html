@@ -82,16 +82,16 @@
 
   .panel { border:1px solid var(--ink); border-radius:16px; padding:22px; }
 
-  /* carousel: one scene centred, neighbours peeking */
+  /* carousel: transform-driven so the arrows never depend on scroll-snap */
   .carousel { position:relative; margin-bottom:26px; }
-  .ctrack { display:flex; gap:16px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; padding:8px 0 14px; scrollbar-width:none; }
-  .ctrack::-webkit-scrollbar { display:none; }
-  .scene { margin:0; flex:0 0 82%; scroll-snap-align:center; opacity:.5; transform:scale(.93); transition:opacity .35s ease, transform .35s ease; }
-  .scene.is-center { opacity:1; transform:scale(1); }
+  .cviewport { overflow:hidden; }
+  .ctrack { display:flex; gap:16px; transition:transform .45s cubic-bezier(.4,0,.2,1); will-change:transform; }
+  .scene { margin:0; flex:0 0 82%; transform:scale(.75); transform-origin:center; opacity:.45; transition:transform .45s ease, opacity .45s ease; }
+  .scene.is-center { transform:scale(1); opacity:1; }
   .pair { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
   .scenes img, .scene img {
     width:100%; aspect-ratio:4/3; object-fit:cover; display:block; border:0; border-radius:18px;
-    transition:border-radius .35s ease;
+    transition:border-radius .45s ease;
     /* artsy: feathered edges instead of a hard border */
     -webkit-mask-image:radial-gradient(115% 115% at 50% 50%, black 62%, transparent 100%), linear-gradient(to bottom, black 88%, transparent 100%);
     -webkit-mask-composite:source-in;
@@ -100,15 +100,15 @@
   }
   .scene.is-center img { border-radius:34px; }
   .scene figcaption { font-size:10px; font-weight:600; letter-spacing:.14em; color:var(--mute); margin-top:9px; text-align:center; }
-  .cbtn { position:absolute; top:calc(50% - 18px); width:40px; height:40px; border-radius:50%; border:1px solid var(--ink); background:#fff; color:var(--ink); display:grid; place-items:center; cursor:pointer; z-index:3; box-shadow:0 6px 18px rgba(0,0,0,.12); }
-  .cbtn.prev { left:-6px; }
-  .cbtn.next { right:-6px; }
+  .cbtn { position:absolute; top:calc(50% - 18px); width:40px; height:40px; border-radius:50%; border:1px solid var(--ink); background:#fff; color:var(--ink); display:grid; place-items:center; cursor:pointer; z-index:5; box-shadow:0 6px 18px rgba(0,0,0,.12); font-size:20px; line-height:1; }
+  .cbtn.prev { left:-4px; }
+  .cbtn.next { right:-4px; }
   .cbtn:hover { background:var(--ink); color:#fff; }
   .cdots { display:flex; gap:7px; justify-content:center; margin-top:2px; }
   .cdots button { width:7px; height:7px; padding:0; border-radius:50%; border:1px solid var(--ink); background:transparent; cursor:pointer; }
   .cdots button[aria-current="true"] { background:var(--ink); }
   .scene-caption { text-align:center; font-size:10px; font-weight:600; letter-spacing:.16em; color:var(--mute); margin:10px 0 0; }
-  @media (max-width:640px) { .scene { flex-basis:92%; } }
+  @media (max-width:640px) { .scene { flex-basis:88%; } }
 
   .viz { display:block; width:100%; height:auto; overflow:visible; margin-bottom:18px; }
   .viz text { font:600 9px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.16em; fill:var(--mute); }
@@ -252,7 +252,15 @@
 
   <section class="carousel" aria-label="Before and after examples">
     <button class="cbtn prev" id="scenePrev" aria-label="Previous example">&#8249;</button>
+    <div class="cviewport">
     <div class="ctrack" id="sceneTrack">
+      <figure class="scene">
+        <div class="pair">
+          <img src="./assets/before-chinese-girl.jpg" alt="Woman recording on a noisy Kuala Lumpur street with muffled fuzzy audio">
+          <img src="./assets/after-chinese-girl.jpg" alt="The same woman in a quiet voice studio with clear audio">
+        </div>
+        <figcaption>MUFFLED / FUZZY AUDIO - CLEANED</figcaption>
+      </figure>
       <figure class="scene">
         <div class="pair">
           <img src="./assets/before.jpg" alt="Man recording a voice note on a busy noisy Kuala Lumpur street">
@@ -269,18 +277,12 @@
       </figure>
       <figure class="scene">
         <div class="pair">
-          <img src="./assets/before-chinese-girl.jpg" alt="Woman recording on a noisy Kuala Lumpur street with muffled fuzzy audio">
-          <img src="./assets/after-chinese-girl.jpg" alt="The same woman in a quiet voice studio with clear audio">
-        </div>
-        <figcaption>MUFFLED / FUZZY AUDIO - CLEANED</figcaption>
-      </figure>
-      <figure class="scene">
-        <div class="pair">
           <img src="./assets/before-indian-guy.jpg" alt="Man recording in a room with heavy echo">
           <img src="./assets/after-indian-guy.jpg" alt="The same man recorded in a quiet studio with no echo">
         </div>
         <figcaption>ROOM ECHO - CLEANED</figcaption>
       </figure>
+    </div>
     </div>
     <button class="cbtn next" id="sceneNext" aria-label="Next example">&#8250;</button>
     <div class="cdots" id="sceneDots"></div>
