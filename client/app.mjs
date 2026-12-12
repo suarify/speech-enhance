@@ -113,6 +113,7 @@ function ensureModel() {
   if (modelReady) return Promise.resolve()
   if (modelPromise) return modelPromise
   setStatus('loading', 'LOADING MODEL')
+  $('track').classList.add('loading')
   log('loading model (offline)')
   modelPromise = prepareEnhance({
     ortUrl: CONFIG.ortUrl ?? undefined,
@@ -123,6 +124,7 @@ function ensureModel() {
     onProgress: (done, total) => progress(done, total, 'bytes'),
   }).then(() => {
     modelReady = true
+    $('track').classList.remove('loading')
     // Never overwrite the cloud UI when the user switched modes while loading.
     if (procMode === 'offline') {
       setStatus('ready', backend === 'webgpu' ? 'MODEL READY · WEBGPU' : 'MODEL READY · CPU')
@@ -137,6 +139,7 @@ function ensureModel() {
     log(`model ready, backend=${getActiveBackend() ?? backend}`)
     enableButtons()
   }).catch((err) => {
+    $('track').classList.remove('loading')
     diagFail('The model failed to load on this device.', err.message)
     if (procMode === 'offline') setStatus('error', 'MODEL ERROR')
     log(`model error: ${err.message}`)
@@ -237,6 +240,7 @@ function setProcMode(next, quiet = false) {
   if (next === 'cloud') {
     if (player.playing) pause()
     setStatus('cloud', 'CLOUD MODE')
+    $('track').classList.remove('loading')
     $('viz').classList.add('hidden')
     $('track').classList.remove('busy')
     $('bar').style.width = '0%'
