@@ -82,6 +82,16 @@
   .subheader b { color:var(--ink); font-weight:600; }
 
   .panel { border:1px solid var(--ink); border-radius:16px; padding:22px; }
+  .mode-sink { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  .cloudfab { position:absolute; top:12px; right:12px; width:38px; height:38px; border-radius:50%;
+    border:1px solid var(--line); background:#fff; color:var(--mute); display:grid; place-items:center;
+    cursor:pointer; z-index:4; transition:color .18s ease, border-color .18s ease, background .18s ease; }
+  .cloudfab svg { width:19px; height:19px; }
+  .cloudfab:hover { border-color:var(--ink); color:var(--ink); }
+  .cloudfab[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .cloudfab[aria-pressed="true"] .slash { display:none; }
+  .panel { position:relative; }
+
 
   /* carousel: transform-driven so the arrows never depend on scroll-snap */
   .carousel { position:relative; margin-bottom:26px; }
@@ -105,6 +115,12 @@
   .cbtn.prev { left:-4px; }
   .cbtn.next { right:-4px; }
   .cbtn:hover { background:var(--ink); color:#fff; }
+  .trybtn { position:absolute; top:10px; right:10px; z-index:6; font:inherit; font-size:12px; font-weight:600;
+    padding:7px 14px; border-radius:999px; border:1px solid rgba(255,255,255,.55);
+    background:rgba(0,0,0,.38); color:#fff; cursor:pointer; opacity:.72;
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+    transition:opacity .18s ease, background .18s ease; }
+  .trybtn:hover { opacity:1; background:rgba(0,0,0,.6); }
   .cdots { display:flex; gap:7px; justify-content:center; align-items:center; }
   .cdots button { width:7px; height:7px; padding:0; border-radius:50%; border:1px solid var(--ink); background:transparent; cursor:pointer; }
   .cdots button[aria-current="true"] { background:var(--ink); }
@@ -130,9 +146,9 @@
   @keyframes scan { from { transform:translateX(0); } to { transform:translateX(720px); } }
 
   /* content below the File / Record live tabs reads as a nested child */
-  .progress, #filePane, #recordPane, .results, details.diag { margin-left:15%; }
-  .progress { margin-top:4px; margin-bottom:23px; }
-  .progress.done { opacity:.3; }
+  .progress, #filePane, #recordPane, .results, details.diag { margin-left:13.5%; }
+  .progress { margin-top:4px; margin-bottom:25px; }
+  .progress.done { opacity:1; }
   .progress-meta { display:flex; justify-content:space-between; align-items:baseline; gap:16px; font-size:13px; font-weight:600; margin:0 0 7px; }
   .track { height:7px; background:#f0f0f0; border-radius:999px; overflow:hidden; position:relative; }
   .barwrap { position:absolute; inset:0; }
@@ -151,7 +167,7 @@
   .vf-space { margin-top:30px !important; margin-bottom:30px !important; }
   .vf-space-tight { margin-top:14px !important; margin-bottom:14px !important; }
 
-  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:4px; margin-bottom:23px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:4px; margin-bottom:25px; }
   /* 25% more left indent than the previous -8px (about 14px -> 17px from card edge) */
   #filePane .row, #recordPane .row { margin-left:-4px; }
   button.action { font:inherit; font-size:16px; font-weight:550; padding:13px 24px; border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--paper); cursor:pointer; transition:transform .15s ease, opacity .15s ease; }
@@ -189,7 +205,7 @@
   .failcard p { font-size:12px; color:#444; line-height:1.6; margin:6px 0 10px; }
   .failcard .row { margin-bottom:0; }
 
-  .results { margin-top:30px; padding-top:26px; border-top:1px solid var(--line); }
+  .results { margin-top:33px; padding-top:29px; border-top:1px solid var(--line); }
   .hidden { display:none !important; }
   #wave { display:block; width:100%; height:120px; cursor:pointer; touch-action:none; }
   .controls { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-top:12px; }
@@ -210,12 +226,12 @@
   .dlcopy b { display:block; font-size:clamp(16px,2.6vw,22px); font-weight:650; letter-spacing:-.02em; line-height:1.15; }
   .dlcopy span { display:block; font-size:12px; color:var(--mute); margin-top:4px; }
 
-  .meter { height:7px; background:#f0f0f0; border-radius:999px; overflow:hidden; margin:5px 0 22px; }
+  .meter { height:7px; background:#f0f0f0; border-radius:999px; overflow:hidden; margin:5px 0 24px; }
   #level { height:100%; width:0%; background:var(--ink); transition:width .08s linear; }
   .rec { font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.06em; color:var(--mute); font-variant-numeric:tabular-nums; }
   .rec.on { color:var(--bad); }
 
-  details.diag { margin-top:23px; border-top:1px solid var(--line); padding-top:16px; }
+  details.diag { margin-top:25px; border-top:1px solid var(--line); padding-top:16px; }
   details.diag summary { cursor:pointer; font-size:12px; font-weight:600; color:var(--mute); }
   details.diag pre { margin:10px 0 0; max-height:180px; overflow:auto; background:#fafafa; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:11px; line-height:1.5; white-space:pre-wrap; }
   details.diag .diagrow { display:flex; gap:10px; margin-top:8px; }
@@ -243,18 +259,8 @@
     </svg>
     <div class="mark">Speech<span>Enhance</span></div>
   </div>
-  <div class="headright">
+    <div class="headright">
     <div class="status" id="status"><span class="dot"></span><span id="statusText">LOADING MODEL</span></div>
-    <div class="switch" role="group" aria-label="Processing mode">
-    <button id="modeOffline" aria-pressed="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.2 9.2 4.4 4.4 0 0 0 7 18z"></path><path d="M3 3l18 18"></path></svg>
-      Offline
-    </button>
-    <button id="modeCloud" aria-pressed="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.2 9.2 4.4 4.4 0 0 0 7 18z"></path></svg>
-      Cloud
-    </button>
-    </div>
   </div>
 </header>
 
@@ -298,12 +304,12 @@
       </figure>
     </div>
     </div>
+    <button class="trybtn" id="tryDemo" aria-label="Try the sample">Try it</button>
     <button class="cbtn next" id="sceneNext" aria-label="Next example">&#8250;</button>
   </section>
 
   <div class="carousel-foot">
     <div class="cdots" id="sceneDots"></div>
-    <button class="action" id="tryDemo">Try it</button>
   </div>
   <p class="scene-caption">BEFORE - NOISY STREET &middot; AFTER - RESTORED STUDIO VOICE</p>
 
@@ -335,6 +341,16 @@
   </div>
 
   <section class="panel">
+  <div class="mode-sink" aria-hidden="true">
+    <button id="modeOffline" aria-pressed="true">Offline</button>
+    <button id="modeCloud" aria-pressed="false">Cloud</button>
+  </div>
+    <button class="cloudfab" id="cloudToggle" aria-pressed="false" title="Cloud mode" aria-label="Toggle cloud mode">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.2 9.2 4.4 4.4 0 0 0 7 18z"></path>
+        <path class="slash" d="M3 3l18 18"></path>
+      </svg>
+    </button>
     <svg class="viz" id="viz" viewBox="0 0 720 200" preserveAspectRatio="none" role="img" aria-label="Animated comparison: a noisy recording restored to a clean waveform">
       <defs>
         <clipPath id="reveal"><rect id="wipe" x="0" y="0" width="0" height="200"></rect></clipPath>

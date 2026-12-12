@@ -549,6 +549,7 @@ function setProcMode(next, quiet = false) {
   $('gateErr').textContent = ''
   $('modeOffline').setAttribute('aria-pressed', String(next === 'offline'))
   $('modeCloud').setAttribute('aria-pressed', String(next === 'cloud'))
+  $('cloudToggle').setAttribute('aria-pressed', String(next === 'cloud'))
   log(`mode -> ${next}`)
   if (next === 'cloud') {
     if (player.playing) pause()
@@ -579,6 +580,7 @@ function setProcMode(next, quiet = false) {
 
 $('modeOffline').onclick = () => setProcMode('offline')
 $('modeCloud').onclick = () => setProcMode('cloud')
+$('cloudToggle').onclick = () => setProcMode(procMode === 'cloud' ? 'offline' : 'cloud')
 
 $('cloudForm').onsubmit = async (e) => {
   e.preventDefault()
