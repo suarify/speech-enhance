@@ -82,10 +82,11 @@
 
   .panel { border:1px solid var(--ink); border-radius:16px; padding:22px; }
 
-  .scenes { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:26px; }
-  .scenes figure { margin:0; }
+  .scenes { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:26px; }
+  .scene { margin:0; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
   .scenes img {
-  width:100%; aspect-ratio:16/9; object-fit:cover; display:block; border:0; border-radius:14px;
+  width:100%; aspect-ratio:4/3; object-fit:cover; display:block; border:0; border-radius:14px;
   /* artsy: feathered edges instead of a hard border */
   -webkit-mask-image:linear-gradient(to right, transparent, black 9%, black 91%, transparent), linear-gradient(to bottom, transparent, black 9%, black 91%, transparent);
   -webkit-mask-composite:source-in;
@@ -93,6 +94,7 @@
   mask-composite:intersect;
 }
   .scenes figcaption { font-size:10px; font-weight:600; letter-spacing:.14em; color:var(--mute); margin-top:7px; }
+  .scene-caption { grid-column:1/-1; font-size:10px; font-weight:600; letter-spacing:.16em; color:var(--mute); text-align:center; margin:4px 0 0; }
   @media (max-width:640px) { .scenes { grid-template-columns:1fr; } }
 
   .viz { display:block; width:100%; height:auto; overflow:visible; margin-bottom:18px; }
@@ -235,15 +237,36 @@
   <p class="lede">Clean up audio for free with 100% privacy with Suarify Speech Enhance. It removes background noise, room echo and clipping, then enhances clarity so voice recordings sound as if they were recorded in a professional podcasting studio.</p>
   <p class="subheader"><b>Offline</b> runs the model on your own GPU, nothing leaves the device. <b>Cloud</b> sends the file to our server and needs no download, useful on browsers without WebGPU.</p>
 
-  <section class="scenes" aria-label="Before and after example">
-    <figure>
-      <img src="./assets/before.jpg" alt=" Malaysian man recording a voice note on a busy, noisy Kuala Lumpur street">
-      <figcaption>BEFORE - NOISY STREET</figcaption>
+  <section class="scenes" aria-label="Before and after examples">
+    <figure class="scene">
+      <div class="pair">
+        <img src="./assets/before.jpg" alt="Malaysian man in a plain shirt recording a voice note on a busy noisy Kuala Lumpur street">
+        <img src="./assets/after.jpg" alt="The same man in a quiet clean voice studio">
+      </div>
+      <figcaption>MALAYSIAN MAN</figcaption>
     </figure>
-    <figure>
-      <img src="./assets/after.jpg" alt="The same man recording in a quiet, clean voice studio">
-      <figcaption>AFTER - RESTORED STUDIO VOICE</figcaption>
+    <figure class="scene">
+      <div class="pair">
+        <img src="./assets/before-malay-girl.jpg" alt="Malaysian Malay girl in a batik printed shirt recording a voice note on a noisy Kuala Lumpur street">
+        <img src="./assets/after-malay-girl.jpg" alt="The same Malay girl in a quiet voice studio">
+      </div>
+      <figcaption>MALAY GIRL - BATIK SHIRT</figcaption>
     </figure>
+    <figure class="scene">
+      <div class="pair">
+        <img src="./assets/before-chinese-girl.jpg" alt="Chinese-Malaysian girl in a plain shirt recording a voice note on a noisy Kuala Lumpur street">
+        <img src="./assets/after-chinese-girl.jpg" alt="The same Chinese-Malaysian girl in a quiet voice studio">
+      </div>
+      <figcaption>CHINESE-MALAYSIAN GIRL</figcaption>
+    </figure>
+    <figure class="scene">
+      <div class="pair">
+        <img src="./assets/before-indian-guy.jpg" alt="Indian-Malaysian guy in a shirt recording a voice note on a noisy Kuala Lumpur street">
+        <img src="./assets/after-indian-guy.jpg" alt="The same Indian-Malaysian guy in a quiet voice studio">
+      </div>
+      <figcaption>INDIAN-MALAYSIAN GUY</figcaption>
+    </figure>
+    <p class="scene-caption">BEFORE - NOISY STREET · AFTER - RESTORED STUDIO VOICE</p>
   </section>
 
   <section class="panel">
