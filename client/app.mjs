@@ -193,12 +193,16 @@ function enableButtons() {
 
 function showCloudGate(show, message) {
   $('cloudGate').classList.toggle('hidden', !show)
+  document.querySelector('.panel').classList.toggle('locked', !!show)
   if (message) $('gateErr').textContent = message
   enableButtons()
 }
 
 function setProcMode(next, quiet = false) {
   procMode = next
+  // Every switch starts clean: no stale password, no stale error.
+  $('cloudPass').value = ''
+  $('gateErr').textContent = ''
   $('modeOffline').setAttribute('aria-pressed', String(next === 'offline'))
   $('modeCloud').setAttribute('aria-pressed', String(next === 'cloud'))
   log(`mode -> ${next}`)
@@ -215,6 +219,7 @@ function setProcMode(next, quiet = false) {
       : 'Enter the access password, or self-host the repo instead.'
     showCloudGate(!cloudToken)
   } else {
+    showCloudGate(false)
     $('vizPhase').textContent = modelReady ? 'Ready' : 'Loading model…'
     $('vizDetail').textContent = modelReady
       ? (backend === 'webgpu' ? 'Model cached on this device. Nothing is uploaded.' : 'CPU backend: works everywhere, but much slower than WebGPU.')
@@ -541,6 +546,7 @@ async function enhanceBuffer(x, label, filename) {
   if (peakOf(y) < 1e-3) throw new Error('The enhancement returned silence. Try another file.')
 
   setResult(x, y, filename)
+  $('progress').classList.add('done')
   $('vizPhase').textContent = 'Done'
   $('vizPct').textContent = '100%'
   $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · ${procMode}`
@@ -578,6 +584,7 @@ async function runFile(bytes, label) {
   if (busy) return
   busy = true
   $('players').classList.add('hidden')
+  $('progress').classList.remove('done')
   enableButtons()
   try {
     log(`file: ${label} (${(bytes.byteLength / 1024).toFixed(0)} kB)`)

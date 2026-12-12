@@ -55,7 +55,8 @@
 
   /* square segmented control, larger type, sits on the right */
   .switch { display:inline-flex; border:1px solid var(--ink); border-radius:10px; padding:3px; gap:3px; background:var(--paper); }
-  .switch button { font:inherit; font-size:15px; font-weight:600; letter-spacing:.01em; padding:11px 22px; border:0; border-radius:7px; background:transparent; color:var(--ink); cursor:pointer; }
+  .switch button { font:inherit; font-size:15px; font-weight:600; letter-spacing:.01em; padding:11px 22px; border:0; border-radius:7px; background:transparent; color:var(--ink); cursor:pointer; display:inline-flex; align-items:center; gap:8px; }
+  .switch svg { width:17px; height:17px; flex:none; }
   .switch button[aria-pressed="true"] { background:var(--ink); color:#fff; }
 
   /* mode readout hidden on request; the progress block already reports state */
@@ -88,8 +89,10 @@
   @keyframes wipe { from { width:0; } to { width:720px; } }
   @keyframes scan { from { transform:translateX(0); } to { transform:translateX(720px); } }
 
-  /* progress sits above the File / Record live toggle */
-  .progress { margin:0 0 18px; }
+  /* content below the File / Record live tabs reads as a nested child */
+  .progress, #filePane, #recordPane, .results, details.diag { margin-left:15%; }
+  .progress { margin-top:0; }
+  .progress.done { opacity:.3; }
   .progress-meta { display:flex; justify-content:space-between; align-items:baseline; gap:16px; font-size:13px; font-weight:600; margin:0 0 7px; }
   .track { height:7px; background:#f0f0f0; border-radius:999px; overflow:hidden; position:relative; }
   #bar { height:100%; width:0%; background:var(--ink); border-radius:999px; transition:width .25s ease; }
@@ -111,10 +114,14 @@
   button.action:disabled { opacity:.32; cursor:not-allowed; transform:none; }
   .hint { font-size:12px; color:var(--mute); margin:0; line-height:1.7; }
 
-  .gate { border:1px solid var(--ink); border-radius:10px; padding:16px; margin-bottom:18px; background:#fafafa; }
-  .gateTitle { font-size:14px; font-weight:700; }
-  .gateSub { font-size:12px; color:var(--mute); margin:4px 0 12px; }
-  .gateRow { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .gate { border:1px solid var(--ink); border-radius:14px; padding:26px; margin:0; background:#fff; text-align:center; box-shadow:0 18px 60px rgba(0,0,0,.14); }
+  .panel.locked { position:relative; }
+  .panel.locked > :not(#cloudGate):not(.modes) { filter:blur(5px); opacity:.28; pointer-events:none; user-select:none; }
+  #cloudGate { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(92%, 440px); z-index:5; }
+  .gateIcon { display:inline-flex; align-items:center; justify-content:center; width:48px; height:48px; border-radius:50%; border:1px solid var(--ink); margin-bottom:14px; }
+  .gateTitle { font-size:20px; font-weight:700; letter-spacing:-.02em; }
+  .gateSub { font-size:12px; color:var(--mute); margin:7px 0 18px; line-height:1.6; }
+  .gateRow { display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:center; }
   .gateRow input { font:inherit; font-size:14px; padding:11px 12px; border:1px solid var(--line); border-radius:8px; min-width:180px; }
   .gateErr { color:var(--bad); font-size:12px; margin:10px 0 0; min-height:14px; }
   .gateSelf { font-size:12px; color:var(--mute); margin:10px 0 0; }
@@ -170,8 +177,14 @@
   <div class="headright">
     <div class="status" id="status"><span class="dot"></span><span id="statusText">LOADING MODEL</span></div>
     <div class="switch" role="group" aria-label="Processing mode">
-      <button id="modeOffline" aria-pressed="true">Offline</button>
-      <button id="modeCloud" aria-pressed="false">Cloud</button>
+    <button id="modeOffline" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.2 9.2 4.4 4.4 0 0 0 7 18z"></path><path d="M3 3l18 18"></path></svg>
+      Offline
+    </button>
+    <button id="modeCloud" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.2 9.2 4.4 4.4 0 0 0 7 18z"></path></svg>
+      Cloud
+    </button>
     </div>
   </div>
 </header>
@@ -197,8 +210,11 @@
     </svg>
 
     <div id="cloudGate" class="gate hidden">
-      <div class="gateTitle">Cloud access</div>
-      <p class="gateSub">Enter the access password to enhance files on our server.</p>
+      <span class="gateIcon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+      </span>
+      <div class="gateTitle">Cloud mode is locked</div>
+      <p class="gateSub">Enter the access password to reveal server-side enhancement, or self-host the repo for unlimited local use.</p>
       <div class="gateRow">
         <input id="cloudPass" type="password" placeholder="Password" autocomplete="current-password" aria-label="Cloud password">
         <button class="action small" id="cloudUnlock">Unlock</button>
@@ -207,7 +223,7 @@
       <p class="gateSelf">Prefer to own it? <a href="https://github.com/suarifyos/voicefixer-web">Download the repo and self-host</a> - no password, no limits.</p>
     </div>
 
-    <div class="progress">
+    <div class="progress" id="progress">
       <div class="progress-meta"><span id="vizPhase">Loading model…</span><span id="vizPct">0%</span></div>
       <div class="track" id="track"><div id="bar"></div></div>
       <div class="progress-detail" id="vizDetail">Downloading the speech restoration model once, then it is cached</div>
