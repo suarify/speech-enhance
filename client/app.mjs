@@ -137,11 +137,8 @@ function ensureModel() {
     log(`model ready, backend=${getActiveBackend() ?? backend}`)
     enableButtons()
   }).catch((err) => {
-    if (procMode === 'offline') {
-      setStatus('error', 'MODEL ERROR')
-      $('vizPhase').textContent = 'Model failed to load'
-      $('vizDetail').textContent = err.message
-    }
+    diagFail('The model failed to load on this device.', err.message)
+    if (procMode === 'offline') setStatus('error', 'MODEL ERROR')
     log(`model error: ${err.message}`)
     modelPromise = null
     throw err
@@ -155,25 +152,46 @@ const backend = offlineCapable ? await preferredBackend() : 'wasm'
 let procMode = 'offline'
 let cloudToken = sessionStorage.getItem('se_cloud_token') || ''
 
-log(`offline capable: ${offlineCapable}, preferred backend: ${backend}`)
-log(`wasm simd: ${hasWasmSimd()}`)
-if (typeof navigator !== 'undefined') {
-  if (!navigator.gpu) {
-    log('webgpu: navigator.gpu is missing in this browser')
-  } else {
-    try {
-      const adapter = await navigator.gpu.requestAdapter()
-      if (!adapter) {
-        log('webgpu: navigator.gpu exists but requestAdapter() returned null (blocklisted or no GPU)')
-      } else {
-        const i = adapter.info ?? {}
-        log(`webgpu adapter: ${i.vendor ?? '?'} ${i.architecture ?? ''} ${i.description ?? ''}`.trim())
-      }
-    } catch (err) {
-      log(`webgpu adapter probe failed: ${err.message}`)
-    }
-  }
+const ok = (v) => v ? 'yes' : 'NO'
+const preflight = {
+  secure: !!isSecureContext,
+  wasm: typeof WebAssembly !== 'undefined',
+  simd: hasWasmSimd(),
+  gpuApi: typeof navigator !== 'undefined' && !!navigator.gpu,
+  adapter: false,
 }
+if (preflight.gpuApi) {
+  try { preflight.adapter = !!(await navigator.gpu.requestAdapter()) } catch { /* none */ }
+}
+log(`preflight secure=${ok(preflight.secure)} wasm=${ok(preflight.wasm)} simd=${ok(preflight.simd)} gpuApi=${ok(preflight.gpuApi)} adapter=${ok(preflight.adapter)}`)
+if (preflight.adapter) {
+  try {
+    const a = await navigator.gpu.requestAdapter()
+    const i = a?.info ?? {}
+    log(`webgpu adapter: ${i.vendor ?? '?'} ${i.architecture ?? ''} ${i.description ?? ''}`.trim())
+  } catch { /* already logged */ }
+}
+if (preflight.gpuApi && !preflight.adapter) log('webgpu: navigator.gpu exists but no adapter (blocklisted, headless, or no GPU)')
+if (!preflight.simd) log('wasm: no SIMD support, ORT 1.23.2 cannot run on this CPU')
+
+function diagFail(reason, detail) {
+  $('offlineFail').classList.remove('hidden')
+  $('failReason').textContent = `${reason}${detail ? ` ${detail}` : ''}`
+  $('diag').open = true
+  $('vizPhase').textContent = 'Offline unavailable'
+  $('vizDetail').textContent = reason
+  log(`OFFLINE FAILED: ${reason}${detail ? ` | ${detail}` : ''}`)
+}
+function clearFail() { $('offlineFail').classList.add('hidden') }
+
+$('retryOffline').onclick = () => {
+  clearFail()
+  modelReady = false
+  modelPromise = null
+  setProcMode('offline', true)
+  ensureModel().catch(() => {})
+}
+$('failCloud').onclick = () => { clearFail(); setProcMode('cloud') }
 
 // A tab restored from the back/forward cache keeps a dead GPU device.
 window.addEventListener('pageshow', (e) => {
@@ -219,6 +237,7 @@ function setProcMode(next, quiet = false) {
       : 'Enter the access password, or self-host the repo instead.'
     showCloudGate(!cloudToken)
   } else {
+    clearFail()
     showCloudGate(false)
     $('vizPhase').textContent = modelReady ? 'Ready' : 'Loading model…'
     $('vizDetail').textContent = modelReady
@@ -257,10 +276,16 @@ $('cloudUnlock').onclick = async () => {
 }
 
 if (!offlineCapable) {
-  log('no WebGPU and no WebAssembly, switching to cloud mode')
+  const why = !preflight.secure
+    ? 'Not a secure context. Open this page over https or localhost.'
+    : (!preflight.adapter && !preflight.simd)
+      ? 'No WebGPU adapter and no WASM SIMD. This device cannot run the model locally.'
+      : 'Offline capability check failed.'
+  diagFail(why)
+  log('no offline backend available, switching to cloud mode')
   setProcMode('cloud', true)
   $('vizPhase').textContent = 'Cloud mode'
-  $('vizDetail').textContent = 'This browser cannot run the model locally, so it uses our server.'
+  $('vizDetail').textContent = 'Offline is unavailable here, so cloud mode is active.'
 } else {
   ensureModel().catch(() => {})
 }

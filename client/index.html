@@ -14,7 +14,7 @@
 <meta property="og:description" content="Enhance the voice, restore the take. Free, private speech enhancement that makes any recording sound studio made.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://speech-enhance.suarify.my/client/index.html">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22black%22/><text x=%2250%22 y=%2273%22 font-size=%2262%22 font-family=%22Inter,sans-serif%22 font-weight=%22700%22 text-anchor=%22middle%22 fill=%22white%22>S</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22><rect width=%2240%22 height=%2240%22 rx=%2210%22 fill=%22%23111%22/><g fill=%22white%22><rect x=%226%22 y=%2216%22 width=%223%22 height=%228%22 rx=%221.5%22/><rect x=%2211%22 y=%2211%22 width=%223%22 height=%2218%22 rx=%221.5%22/><rect x=%2216%22 y=%227%22 width=%223%22 height=%2226%22 rx=%221.5%22/><rect x=%2221%22 y=%2214%22 width=%223%22 height=%2212%22 rx=%221.5%22/><rect x=%2226%22 y=%229%22 width=%223%22 height=%2222%22 rx=%221.5%22/><rect x=%2231%22 y=%2217%22 width=%223%22 height=%226%22 rx=%221.5%22/></g></svg>">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -126,6 +126,10 @@
   .gateErr { color:var(--bad); font-size:12px; margin:10px 0 0; min-height:14px; }
   .gateSelf { font-size:12px; color:var(--mute); margin:10px 0 0; }
   .gateSelf a { color:var(--ink); }
+  .failcard { border:1px solid var(--bad); background:#fdf5f5; border-radius:10px; padding:14px; margin-bottom:18px; }
+  .failcard b { font-size:13px; color:var(--bad); }
+  .failcard p { font-size:12px; color:#444; line-height:1.6; margin:6px 0 10px; }
+  .failcard .row { margin-bottom:0; }
 
   .results { margin-top:24px; padding-top:24px; border-top:1px solid var(--line); }
   .hidden { display:none !important; }
@@ -168,9 +172,16 @@
 <body>
 <header>
   <div class="brand">
-    <svg width="28" height="28" viewBox="0 0 100 100" role="img" aria-label="Suarify SpeechEnhance">
-      <rect width="100" height="100" rx="24" fill="#111"></rect>
-      <path d="M68 34c-4-6-11-9-19-9-11 0-19 6-19 15 0 9 7 13 18 15 8 1 11 3 11 7 0 4-4 7-10 7-7 0-12-3-15-8l-9 6c4 8 13 12 24 12 12 0 21-6 21-17 0-9-7-14-19-16-7-1-10-3-10-6 0-3 3-5 8-5 5 0 9 2 12 6l7-7z" fill="#fff"></path>
+    <svg width="34" height="34" viewBox="0 0 40 40" role="img" aria-label="SpeechEnhance waveform">
+      <rect width="40" height="40" rx="10" fill="#111"></rect>
+      <g fill="#fff">
+        <rect x="6" y="16" width="3" height="8" rx="1.5"></rect>
+        <rect x="11" y="11" width="3" height="18" rx="1.5"></rect>
+        <rect x="16" y="7" width="3" height="26" rx="1.5"></rect>
+        <rect x="21" y="14" width="3" height="12" rx="1.5"></rect>
+        <rect x="26" y="9" width="3" height="22" rx="1.5"></rect>
+        <rect x="31" y="17" width="3" height="6" rx="1.5"></rect>
+      </g>
     </svg>
     <div class="mark">Speech<span>Enhance</span></div>
   </div>
@@ -208,6 +219,15 @@
       <path id="cleanPath" fill="none" stroke="#111" stroke-width="2" clip-path="url(#reveal)" stroke-linejoin="round"></path>
       <line id="scan" x1="0" y1="0" x2="0" y2="200" stroke="#111" stroke-width="1.5" opacity=".3"></line>
     </svg>
+
+    <div id="offlineFail" class="failcard hidden">
+      <b>Offline mode could not start on this device</b>
+      <p id="failReason"></p>
+      <div class="row">
+        <button class="action small" id="retryOffline">Retry offline</button>
+        <button class="action ghost small" id="failCloud">Use cloud mode</button>
+      </div>
+    </div>
 
     <div id="cloudGate" class="gate hidden">
       <span class="gateIcon">
