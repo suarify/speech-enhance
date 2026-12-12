@@ -96,11 +96,12 @@
   .progress.done { opacity:.3; }
   .progress-meta { display:flex; justify-content:space-between; align-items:baseline; gap:16px; font-size:13px; font-weight:600; margin:0 0 7px; }
   .track { height:7px; background:#f0f0f0; border-radius:999px; overflow:hidden; position:relative; }
-  #bar { height:100%; width:0%; background:var(--ink); border-radius:999px; transition:width .25s ease; }
-  .track.busy #bar, .track.loading #bar { position:absolute; width:35%; animation:slide 1.1s ease-in-out infinite alternate; transition:none; }
-  .track.loading #bar { animation:slide .8s ease-in-out infinite alternate; }
+  .barwrap { position:absolute; inset:0; }
+  #bar { width:100%; height:100%; background:var(--ink); border-radius:999px; transform-origin:left center; transform:scaleX(0); transition:transform .25s ease; will-change:transform; }
+  .track.busy .barwrap, .track.loading .barwrap { width:35%; animation:slide 1.1s ease-in-out infinite alternate; }
+  .track.loading .barwrap { animation-duration:.8s; }
+  .track.busy #bar, .track.loading #bar { transform:scaleX(1); transition:none; }
   @keyframes slide { from { transform:translateX(0); } to { transform:translateX(185%); } }
-  .track.busy #bar, .track.loading #bar { will-change:transform; }
   .progress-detail { font-size:11px; color:var(--mute); margin-top:8px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
 
   .modes { display:inline-flex; border:1px solid var(--ink); border-radius:999px; padding:4px; gap:4px; margin-top:4px; margin-bottom:26px; }
@@ -266,7 +267,7 @@
 
     <div class="progress vf-space" id="progress">
       <div class="progress-meta"><span id="vizPhase">Loading model…</span><span id="vizPct">0%</span></div>
-      <div class="track" id="track"><div id="bar"></div></div>
+      <div class="track" id="track"><div class="barwrap"><div id="bar"></div></div></div>
       <div class="progress-detail" id="vizDetail">Downloading the speech restoration model once, then it is cached</div>
     </div>
 

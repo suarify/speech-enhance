@@ -109,8 +109,11 @@ let estSeconds = 1
 let currentDuration = 0
 let bytesStart = 0
 
-function setBar(pct) {
-  $('bar').style.width = `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`
+function setBar(pct, seconds) {
+  const bar = $('bar')
+  if (seconds) bar.style.transition = `transform ${seconds}s linear`
+  else bar.style.transition = 'transform .25s ease'
+  bar.style.transform = `scaleX(${Math.max(0, Math.min(100, pct)) / 100})`
   $('vizPct').textContent = `${Math.round(pct)}%`
 }
 function stopEstimate() {
@@ -122,12 +125,13 @@ function startEstimate(label, from, to, seconds) {
   $('track').classList.remove('loading', 'busy')
   estFrom = from; estTo = to; estSeconds = Math.max(0.3, seconds)
   estStart = performance.now()
-  setBar(from)
+  // Let CSS drive the fill to the target over the estimated duration. It keeps
+  // moving on the compositor even while WASM blocks the main thread.
+  setBar(to, estSeconds)
   estTimer = setInterval(() => {
     const p = Math.min(1, (performance.now() - estStart) / (estSeconds * 1000))
-    setBar(from + (to - from) * p)
     $('vizDetail').textContent = `${label} - about ${Math.max(0, Math.ceil(estSeconds * (1 - p)))}s left`
-  }, 200)
+  }, 250)
 }
 
 function planFor(label) {
