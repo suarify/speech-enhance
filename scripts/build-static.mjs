@@ -119,6 +119,22 @@ async function main() {
   console.log('wrote client/config.mjs')
 
   await writeFile(join(DIST, '.nojekyll'), '')
+
+  // Cache-bust the module graph: serve app.mjs under a content hash so a
+  // deployed fix is never shadowed by a cached module.
+  const appPath = join(DIST, 'client', 'app.mjs')
+  const appHash = createHash('sha256').update(await readFile(appPath)).digest('hex').slice(0, 10)
+  const cfgPath = join(DIST, 'client', 'config.mjs')
+  const cfgHash = createHash('sha256').update(await readFile(cfgPath)).digest('hex').slice(0, 10)
+  const indexPath = join(DIST, 'client', 'index.html')
+  const indexHtml = (await readFile(indexPath, 'utf8'))
+    .replace('./app.mjs', `./app.mjs?v=${appHash}`)
+    .replace("from './config.mjs'", `from './config.mjs?v=${cfgHash}'`)
+  await writeFile(indexPath, indexHtml)
+  // app.mjs imports config.mjs relative to itself; hash it there too.
+  const appSrc = (await readFile(appPath, 'utf8')).replace("'./config.mjs'", `'./config.mjs?v=${cfgHash}'`)
+  await writeFile(appPath, appSrc)
+  console.log(`cache-bust app.mjs?v=${appHash} config.mjs?v=${cfgHash}`)
   await writeFile(
     join(DIST, 'index.html'),
     `<!doctype html><meta charset="utf-8"><title>SpeechEnhance</title>
