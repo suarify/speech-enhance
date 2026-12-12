@@ -581,6 +581,7 @@ function setProcMode(next, quiet = false) {
 $('modeOffline').onclick = () => setProcMode('offline')
 $('modeCloud').onclick = () => setProcMode('cloud')
 $('cloudToggle').onclick = () => setProcMode(procMode === 'cloud' ? 'offline' : 'cloud')
+$('cloudCancel').onclick = () => setProcMode('offline')
 
 $('cloudForm').onsubmit = async (e) => {
   e.preventDefault()
