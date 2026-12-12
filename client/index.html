@@ -91,7 +91,7 @@
 
   /* content below the File / Record live tabs reads as a nested child */
   .progress, #filePane, #recordPane, .results, details.diag { margin-left:15%; }
-  .progress { margin-top:0; }
+  .progress { margin-top:0; margin-bottom:21px; }
   .progress.done { opacity:.3; }
   .progress-meta { display:flex; justify-content:space-between; align-items:baseline; gap:16px; font-size:13px; font-weight:600; margin:0 0 7px; }
   .track { height:7px; background:#f0f0f0; border-radius:999px; overflow:hidden; position:relative; }
@@ -104,7 +104,7 @@
   .modes button { font:inherit; font-size:14px; font-weight:550; padding:8px 18px; border:0; border-radius:999px; background:transparent; color:var(--ink); cursor:pointer; }
   .modes button[aria-selected="true"] { background:var(--ink); color:var(--paper); }
 
-  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:18px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:21px; }
   /* 25% more left indent than the previous -8px (about 14px -> 17px from card edge) */
   #filePane .row, #recordPane .row { margin-left:-4px; }
   button.action { font:inherit; font-size:16px; font-weight:550; padding:13px 24px; border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--paper); cursor:pointer; transition:transform .15s ease, opacity .15s ease; }
@@ -223,15 +223,15 @@
       <p class="gateSelf">Prefer to own it? <a href="https://github.com/suarifyos/voicefixer-web">Download the repo and self-host</a> - no password, no limits.</p>
     </div>
 
+    <div class="modes" role="tablist">
+      <button id="modeFile" role="tab" aria-selected="true">File</button>
+      <button id="modeLive" role="tab" aria-selected="false">Record live</button>
+    </div>
+
     <div class="progress" id="progress">
       <div class="progress-meta"><span id="vizPhase">Loading model…</span><span id="vizPct">0%</span></div>
       <div class="track" id="track"><div id="bar"></div></div>
       <div class="progress-detail" id="vizDetail">Downloading the speech restoration model once, then it is cached</div>
-    </div>
-
-    <div class="modes" role="tablist">
-      <button id="modeFile" role="tab" aria-selected="true">File</button>
-      <button id="modeLive" role="tab" aria-selected="false">Record live</button>
     </div>
 
     <div id="filePane">
