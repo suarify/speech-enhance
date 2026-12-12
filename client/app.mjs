@@ -1,4 +1,4 @@
-import { createEnhancer, enhanceSupported, hasWasmSimd, prepareEnhance, peakOf, preferredBackend, getActiveBackend } from '../src/browser.mjs'
+import { createEnhancer, enhanceSupported, hasWasmSimd, prepareEnhance, peakOf, preferredBackend, getActiveBackend, releaseEnhance } from '../src/browser.mjs'
 import { decodeWav, encodeWav } from '../src/wav.mjs'
 import { resampleAt } from '../src/resample.mjs'
 import { CONFIG } from './config.mjs'
@@ -472,8 +472,8 @@ function setResult(beforeSamples, afterSamples, filename) {
   player.duration = after.length / RATE
   player.offset = 0
   player.playing = false
-  player.mode = 'normal'
-  $('enhToggle').setAttribute('aria-checked', 'false')
+  player.mode = 'enhanced'
+  $('enhToggle').setAttribute('aria-checked', 'true')
 
   const link = $('dlLink')
   link.href = URL.createObjectURL(new Blob([encodeWav(after, RATE)], { type: 'audio/wav' }))
@@ -537,44 +537,85 @@ async function enhanceInCloud(x) {
 }
 
 /* --------------------------------------------------------------- enhancing --- */
+/** Detect a GPU that "succeeded" but produced silence or unrelated noise. */
+function qualityOk(x, y) {
+  if (y.length < x.length * 0.5) return false
+  const ip = peakOf(x)
+  const op = peakOf(y)
+  if (op < 1e-4 || op < ip * 0.02) return false
+  const n = Math.min(x.length, y.length)
+  const step = Math.max(1, Math.floor(n / 12000))
+  let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0, count = 0
+  for (let i = 0; i < n; i += step) {
+    const a = x[i], b = y[i]
+    sa += a; sb += b; saa += a * a; sbb += b * b; sab += a * b; count++
+  }
+  const den = Math.sqrt(Math.max(1e-12, (count * saa - sa * sa) * (count * sbb - sb * sb)))
+  const corr = (count * sab - sa * sb) / den
+  log(`quality: inPeak=${ip.toFixed(3)} outPeak=${op.toFixed(3)} corr=${corr.toFixed(3)}`)
+  return corr > 0.12
+}
+
+async function runLocal(x, choice) {
+  forcedBackend = choice
+  modelReady = false
+  modelPromise = null
+  await releaseEnhance()
+  await ensureModel()
+
+  $('vizPhase').textContent = `Enhancing speech (${choice})`
+  const enhancer = await createEnhancer({
+    peak: peakOf(x),
+    ortUrl: CONFIG.ortUrl ?? undefined,
+    wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined,
+    assetBase: CONFIG.assetBase ?? undefined,
+    backend: choice,
+  })
+  const pieces = []
+  const step = Math.round(0.25 * RATE)
+  for (let i = 0; i < x.length; i += step) {
+    const out = await enhancer.push(x.subarray(i, Math.min(i + step, x.length)))
+    if (out.length) pieces.push(out)
+    progress(Math.min(i + step, x.length), x.length, 'samples')
+  }
+  const tail = await enhancer.flush()
+  if (tail.length) pieces.push(tail)
+  const y = new Float32Array(pieces.reduce((n, p) => n + p.length, 0))
+  let off = 0
+  for (const p of pieces) { y.set(p, off); off += p.length }
+  log(`local: ${x.length} samples in, ${y.length} out (${choice})`)
+  return y
+}
+
 async function enhanceBuffer(x, label, filename) {
   if (!x.length) throw new Error('Nothing to enhance, the input was empty.')
   if (peakOf(x) < 1e-3) throw new Error('That input is silent, so there is nothing to restore.')
 
-  let y
+  let y = null
+  let via = procMode
   if (procMode === 'cloud') {
     y = await enhanceInCloud(x)
   } else {
-    await ensureModel()
-    $('vizPhase').textContent = 'Enhancing speech'
-    try {
-      const enhancer = await createEnhancer({
-        peak: peakOf(x),
-        ortUrl: CONFIG.ortUrl ?? undefined,
-        wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined,
-        assetBase: CONFIG.assetBase ?? undefined,
-        backend,
-      })
-      const pieces = []
-      const step = Math.round(0.25 * RATE)
-      for (let i = 0; i < x.length; i += step) {
-        const out = await enhancer.push(x.subarray(i, Math.min(i + step, x.length)))
-        if (out.length) pieces.push(out)
-        progress(Math.min(i + step, x.length), x.length, 'samples')
+    // A GPU can succeed yet emit silence or unrelated noise on some drivers.
+    // Try the fast backend, then CPU, then the server, and verify each result.
+    const first = forcedBackend ?? getActiveBackend() ?? backend
+    const attempts = [first]
+    if (!attempts.includes('wasm')) attempts.push('wasm')
+    for (const choice of attempts) {
+      try {
+        y = await runLocal(x, choice)
+        if (!qualityOk(x, y)) throw new Error('output failed the quality check')
+        via = choice
+        break
+      } catch (err) {
+        log(`local ${choice} unusable: ${err.message}`)
+        y = null
       }
-      const tail = await enhancer.flush()
-      if (tail.length) pieces.push(tail)
-      y = new Float32Array(pieces.reduce((n, p) => n + p.length, 0))
-      let off = 0
-      for (const p of pieces) { y.set(p, off); off += p.length }
-      log(`local: ${x.length} samples in, ${y.length} out (${getActiveBackend() ?? backend})`)
-    } catch (err) {
-      // The GPU can die mid-run (lost device, bfcache). Do not lose the take.
-      log(`local enhance failed: ${err.message}, retrying in cloud`)
-      modelReady = false
-      modelPromise = null
+    }
+    if (!y) {
       y = await enhanceInCloud(x)
-      $('vizDetail').textContent = 'Local GPU failed, result came from the cloud.'
+      via = 'cloud fallback'
+      $('vizDetail').textContent = 'Local backends produced unusable audio, result came from the cloud.'
     }
   }
 
@@ -585,7 +626,7 @@ async function enhanceBuffer(x, label, filename) {
   $('progress').classList.add('done')
   $('vizPhase').textContent = 'Done'
   $('vizPct').textContent = '100%'
-  $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · ${procMode}`
+  $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · ${via}`
 }
 
 /* ---------------------------------------------------------------- file mode --- */

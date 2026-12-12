@@ -7,6 +7,7 @@
 <meta name="description" content="Clean up audio for free with 100% privacy. SpeechEnhance removes background noise, room echo and clipping, then enhances clarity so recordings sound studio made. Runs in your browser, no upload, no sign-up.">
 <meta name="keywords" content="speech enhance, speechenhance, free speech enhancement, free audio enhancer, free podcast audio enhancer, suarify, suarify.my, suarify speech enhance, online speech cleaner free, remove background noise from podcast free, browser audio noise remover, ai voice cleaner online free, offline audio noise remover browser, no upload podcast audio enhancer, private browser voice cleaner, webassembly audio enhancer, client side speech enhancement, clean up podcast audio without uploading, remove room echo from voice recording free, fix bad mic audio in browser, free alternative to adobe podcast enhance, instant voice isolation no sign up, voice fixer, denoise speech, dereverberation, declipping, bandwidth extension, 48kHz mono WAV">
 <meta name="robots" content="index, follow">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="author" content="Suarify">
 <meta property="og:site_name" content="SpeechEnhance by Suarify">
 <meta property="og:type" content="website">
@@ -103,6 +104,10 @@
   .modes { display:inline-flex; border:1px solid var(--ink); border-radius:999px; padding:4px; gap:4px; margin-top:4px; margin-bottom:26px; }
   .modes button { font:inherit; font-size:14px; font-weight:550; padding:8px 18px; border:0; border-radius:999px; background:transparent; color:var(--ink); cursor:pointer; }
   .modes button[aria-selected="true"] { background:var(--ink); color:var(--paper); }
+
+  /* Explicit spacing utility applied directly to the row elements. */
+  .vf-space { margin-top:30px !important; margin-bottom:30px !important; }
+  .vf-space-tight { margin-top:14px !important; margin-bottom:14px !important; }
 
   .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:4px; margin-bottom:23px; }
   /* 25% more left indent than the previous -8px (about 14px -> 17px from card edge) */
@@ -244,19 +249,19 @@
       <p class="gateSelf">Prefer to own it? <a href="https://github.com/suarifyos/voicefixer-web">Download the repo and self-host</a> - no password, no limits.</p>
     </div>
 
-    <div class="modes" role="tablist">
+    <div class="modes vf-space-tight" role="tablist">
       <button id="modeFile" role="tab" aria-selected="true">File</button>
       <button id="modeLive" role="tab" aria-selected="false">Record live</button>
     </div>
 
-    <div class="progress" id="progress">
+    <div class="progress vf-space" id="progress">
       <div class="progress-meta"><span id="vizPhase">Loading model…</span><span id="vizPct">0%</span></div>
       <div class="track" id="track"><div id="bar"></div></div>
       <div class="progress-detail" id="vizDetail">Downloading the speech restoration model once, then it is cached</div>
     </div>
 
     <div id="filePane">
-      <div class="row">
+      <div class="row vf-space">
         <button class="action" id="pick" disabled>Choose an audio file</button>
         <button class="action ghost micro" id="sample" disabled>Listen to sample</button>
         <input id="file" type="file" accept="audio/*" hidden>
@@ -265,7 +270,7 @@
     </div>
 
     <div id="recordPane" class="hidden">
-      <div class="row">
+      <div class="row vf-space">
         <button class="action" id="start" disabled>Start recording</button>
         <button class="action ghost" id="stop" disabled>Stop &amp; enhance</button>
         <span class="rec" id="recTime">00:00</span>
@@ -274,7 +279,7 @@
       <p class="hint">Records from your microphone, then restores the whole take. Auto-stops at 10 minutes.</p>
     </div>
 
-    <div class="results hidden" id="players">
+    <div class="results hidden vf-space" id="players">
       <canvas id="wave" height="120" aria-label="Waveform, click to seek"></canvas>
       <div class="controls">
         <button class="playbtn" id="playBtn" aria-label="Play">
@@ -299,7 +304,7 @@
       </div>
     </div>
 
-    <details class="diag" id="diag">
+    <details class="diag vf-space" id="diag">
       <summary>Diagnostics</summary>
       <pre id="log"></pre>
       <div class="diagrow">
