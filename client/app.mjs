@@ -702,9 +702,36 @@ async function runLocal(x, choice) {
   return y
 }
 
+/* Content-keyed cache so repeated or already-seen audio returns instantly. */
+const resultCache = new Map()
+
+function hashSamples(x) {
+  let h = 2166136261
+  for (let i = 0; i < x.length; i += 499) {
+    const v = Math.round(Math.max(-1, Math.min(1, x[i])) * 32767)
+    h ^= v
+    h = Math.imul(h, 16777619)
+  }
+  return `${x.length}:${(h >>> 0).toString(36)}`
+}
+
+function serveCached(key, x, label, filename) {
+  const cached = resultCache.get(key)
+  setResult(x, cached.slice(), filename)
+  stopEstimate()
+  $('progress').classList.add('done')
+  $('vizPhase').textContent = 'Done'
+  setBar(100)
+  $('vizDetail').textContent = `${label} · ${(x.length / RATE).toFixed(2)} s · 48 kHz mono · cached (instant)`
+  log(`cache hit, skipped inference`)
+}
+
 async function enhanceBuffer(x, label, filename) {
   if (!x.length) throw new Error('Nothing to enhance, the input was empty.')
   if (peakOf(x) < 1e-3) throw new Error('That input is silent, so there is nothing to restore.')
+
+  const key = `${procMode}:${forcedBackend ?? getActiveBackend() ?? backend}:${hashSamples(x)}`
+  if (resultCache.has(key)) { serveCached(key, x, label, filename); return }
 
   let y = null
   let via = procMode
@@ -736,6 +763,9 @@ async function enhanceBuffer(x, label, filename) {
 
   if (y.length < RATE * 0.1) throw new Error(`Output was too short (${y.length} samples).`)
   if (peakOf(y) < 1e-3) throw new Error('The enhancement returned silence. Try another file.')
+
+  if (resultCache.size > 24) resultCache.delete(resultCache.keys().next().value)
+  resultCache.set(key, y.slice())
 
   setResult(x, y, filename)
   stopEstimate()
