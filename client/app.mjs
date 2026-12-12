@@ -53,6 +53,183 @@ document.fonts?.ready.then(paint).catch(() => {})
 requestAnimationFrame(paint)
 paint()
 
+/* ------------------------------------------------------------- demo modal --- */
+const demo = {
+  ctx: null,
+  buffers: { normal: null, enhanced: null },
+  peaks: { normal: null, enhanced: null },
+  mode: 'normal',
+  src: null,
+  offset: 0,
+  startAt: 0,
+  playing: false,
+  raf: 0,
+  duration: 0,
+  loaded: false,
+}
+
+function demoCtx() {
+  if (!demo.ctx) demo.ctx = new AudioContext({ sampleRate: RATE })
+  if (demo.ctx.state === 'suspended') demo.ctx.resume()
+  return demo.ctx
+}
+
+function demoPosition() {
+  if (!demo.playing) return demo.offset
+  return Math.min(demo.duration, demo.offset + (demoCtx().currentTime - demo.startAt))
+}
+
+function demoDraw() {
+  const c = $('demoWave')
+  if (!c) return
+  const dpr = window.devicePixelRatio || 1
+  const w = c.clientWidth || 560
+  const h = 110
+  if (c.width !== Math.round(w * dpr)) {
+    c.width = Math.round(w * dpr)
+    c.height = Math.round(h * dpr)
+  }
+  const g = c.getContext('2d')
+  g.setTransform(dpr, 0, 0, dpr, 0, 0)
+  g.clearRect(0, 0, w, h)
+  const peaks = demo.peaks[demo.mode]
+  if (!peaks) return
+  const n = peaks.length
+  const mid = h / 2
+  const prog = demo.duration ? Math.min(1, demoPosition() / demo.duration) : 0
+  const bw = Math.max(1, (w / n) * 0.72)
+  for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) * (w / n)
+    const amp = Math.max(0.8, peaks[i] * (h * 0.44))
+    g.fillStyle = i / n <= prog ? '#000' : '#cfcfcf'
+    g.fillRect(x - bw / 2, mid - amp, bw, amp * 2)
+  }
+  g.fillStyle = '#000'
+  g.fillRect(prog * w, 0, 1.5, h)
+  $('demoTime').textContent = `${fmt(demoPosition())} / ${fmt(demo.duration)}`
+}
+
+function demoStop() {
+  if (demo.src) {
+    try { demo.src.stop() } catch { /* stopped */ }
+    try { demo.src.disconnect() } catch { /* noop */ }
+    demo.src = null
+  }
+}
+
+function demoPlay() {
+  const buf = demo.buffers[demo.mode]
+  if (!buf) return
+  const ctx = demoCtx()
+  if (demo.offset >= demo.duration - 0.01) demo.offset = 0
+  demoStop()
+  const src = ctx.createBufferSource()
+  src.buffer = buf
+  src.connect(ctx.destination)
+  src.start(0, demo.offset)
+  demo.src = src
+  demo.startAt = ctx.currentTime
+  demo.playing = true
+  $('demoIcon').innerHTML = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"></path>'
+  demoLoop()
+}
+
+function demoPause(atEnd = false) {
+  const pos = atEnd ? 0 : demoPosition()
+  demoStop()
+  demo.playing = false
+  cancelAnimationFrame(demo.raf)
+  demo.offset = Math.min(pos, demo.duration)
+  $('demoIcon').innerHTML = '<path d="M8 5v14l11-7z"></path>'
+  demoDraw()
+}
+
+function demoLoop() {
+  if (!demo.playing) return
+  if (demoPosition() >= demo.duration) { demoPause(true); return }
+  demoDraw()
+  demo.raf = requestAnimationFrame(demoLoop)
+}
+
+function demoSetMode(on) {
+  const next = on ? 'enhanced' : 'normal'
+  if (demo.mode === next) return
+  const wasPlaying = demo.playing
+  const pos = demoPosition()
+  if (wasPlaying) { demoStop(); demo.playing = false; cancelAnimationFrame(demo.raf) }
+  demo.mode = next
+  demo.offset = Math.min(pos, Math.max(0, demo.duration - 0.01))
+  $('demoToggle').setAttribute('aria-checked', String(on))
+  demoDraw()
+  if (wasPlaying) demoPlay()
+}
+
+async function loadDemo() {
+  if (demo.loaded) return
+  const [b, a] = await Promise.all([
+    fetch(new URL('./assets/demo-before.wav', import.meta.url)).then((r) => r.arrayBuffer()),
+    fetch(new URL('./assets/demo-after.wav', import.meta.url)).then((r) => r.arrayBuffer()),
+  ])
+  const ctx = demoCtx()
+  const mk = (buf) => {
+    const { audio } = decodeWav(buf)
+    const ab = ctx.createBuffer(1, audio.length, RATE)
+    ab.copyToChannel(audio, 0)
+    return { buf: ab, peaks: peaksOf(audio) }
+  }
+  const before = mk(b)
+  const after = mk(a)
+  demo.buffers.normal = before.buf
+  demo.buffers.enhanced = after.buf
+  demo.peaks.normal = before.peaks
+  demo.peaks.enhanced = after.peaks
+  demo.duration = after.buf.duration
+  demo.loaded = true
+  $('demoLoading').classList.add('hidden')
+  $('demoBody').classList.remove('hidden')
+  demoDraw()
+  log('demo modal: pre-rendered pair ready')
+}
+
+let demoOpening = false
+$('tryDemo').onclick = async () => {
+  $('demoModal').classList.remove('hidden')
+  document.body.style.overflow = 'hidden'
+  if (demo.loaded) return
+  demoOpening = true
+  try { await loadDemo() } catch (err) {
+    $('demoLoading').textContent = `Could not load the demo: ${err.message}`
+    log(`demo load failed: ${err.message}`)
+  } finally { demoOpening = false }
+}
+
+function closeDemo() {
+  demoPause()
+  $('demoModal').classList.add('hidden')
+  document.body.style.overflow = ''
+}
+$('demoClose').onclick = closeDemo
+$('demoModal').addEventListener('click', (e) => { if (e.target === $('demoModal')) closeDemo() })
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('demoModal').classList.contains('hidden')) closeDemo()
+})
+$('demoPlay').onclick = () => (demo.playing ? demoPause() : demoPlay())
+$('demoToggle').onclick = () => demoSetMode(demo.mode !== 'enhanced')
+$('demoWave').onclick = (e) => {
+  const r = e.currentTarget.getBoundingClientRect()
+  const t = ((e.clientX - r.left) / r.width) * demo.duration
+  const wasPlaying = demo.playing
+  if (wasPlaying) { demoStop(); demo.playing = false; cancelAnimationFrame(demo.raf) }
+  demo.offset = Math.max(0, Math.min(demo.duration - 0.01, t))
+  demoDraw()
+  if (wasPlaying) demoPlay()
+}
+$('demoCta').onclick = () => {
+  closeDemo()
+  $('dropZone').scrollIntoView({ block: 'center', behavior: 'smooth' })
+  setTimeout(() => $('pick').focus(), 400)
+}
+
 /* ------------------------------------------------------------------ logger --- */
 const logBuf = []
 

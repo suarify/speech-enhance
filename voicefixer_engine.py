@@ -83,10 +83,13 @@ class Stitcher:
 
     def _window(self, start: int) -> np.ndarray:
         w48 = np.zeros(CHUNK, dtype=np.float32)
-        lo = max(0, start - self.base)
-        hi = min(len(self.buf), start + CHUNK - self.base)
-        if hi > lo:
-            w48[lo:hi] = self.buf[lo:hi] * self.gain
+        # Buffer index = window index + (base - start); translate, do not confuse
+        # the two coordinate spaces (this broke on windows past a buffer drop).
+        off = self.base - start
+        lo_w = max(0, -off)
+        hi_w = min(CHUNK, len(self.buf) - off)
+        if hi_w > lo_w:
+            w48[lo_w:hi_w] = self.buf[lo_w + off : hi_w + off] * self.gain
         self.calls += 1
         return self._run_window(w48)
 
