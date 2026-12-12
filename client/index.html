@@ -82,6 +82,12 @@
 
   .panel { border:1px solid var(--ink); border-radius:16px; padding:22px; }
 
+  .scenes { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:26px; }
+  .scenes figure { margin:0; }
+  .scenes img { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; border:1px solid var(--line); border-radius:10px; }
+  .scenes figcaption { font-size:10px; font-weight:600; letter-spacing:.14em; color:var(--mute); margin-top:7px; }
+  @media (max-width:640px) { .scenes { grid-template-columns:1fr; } }
+
   .viz { display:block; width:100%; height:auto; overflow:visible; margin-bottom:18px; }
   .viz text { font:600 9px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.16em; fill:var(--mute); }
   .viz .rowline { stroke:var(--line); stroke-width:1; }
@@ -220,6 +226,17 @@
   <h1>Enhance the voice.<br>Restore the take.</h1>
   <p class="lede">Clean up audio for free with 100% privacy with Suarify Speech Enhance. It removes background noise, room echo and clipping, then enhances clarity so voice recordings sound as if they were recorded in a professional podcasting studio.</p>
   <p class="subheader"><b>Offline</b> runs the model on your own GPU, nothing leaves the device. <b>Cloud</b> sends the file to our server and needs no download, useful on browsers without WebGPU.</p>
+
+  <section class="scenes" aria-label="Before and after example">
+    <figure>
+      <img src="./assets/before.jpg" alt=" Malaysian man recording a voice note on a busy, noisy Kuala Lumpur street">
+      <figcaption>BEFORE - NOISY STREET</figcaption>
+    </figure>
+    <figure>
+      <img src="./assets/after.jpg" alt="The same man recording in a quiet, clean voice studio">
+      <figcaption>AFTER - RESTORED STUDIO VOICE</figcaption>
+    </figure>
+  </section>
 
   <section class="panel">
     <svg class="viz" id="viz" viewBox="0 0 720 200" preserveAspectRatio="none" role="img" aria-label="Animated comparison: a noisy recording restored to a clean waveform">
