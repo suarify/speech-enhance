@@ -164,11 +164,28 @@ function demoSetMode(on) {
   if (wasPlaying) demoPlay()
 }
 
+const assetBytes = new Map()
+function fetchAsset(path) {
+  if (!assetBytes.has(path)) {
+    const p = fetch(new URL(path, import.meta.url)).then((r) => {
+      if (!r.ok) throw new Error(`fetch ${path} failed: ${r.status}`)
+      return r.arrayBuffer()
+    })
+    assetBytes.set(path, p)
+    p.catch(() => assetBytes.delete(path))
+  }
+  return assetBytes.get(path)
+}
+
+// The sample in the main box is the same take as the Try it modal, so preload it
+// once and reuse it. No model load is involved in fetching it.
+fetchAsset('./assets/demo-before.wav').catch(() => {})
+
 async function loadDemo() {
   if (demo.loaded) return
   const [b, a] = await Promise.all([
-    fetch(new URL('./assets/demo-before.wav', import.meta.url)).then((r) => r.arrayBuffer()),
-    fetch(new URL('./assets/demo-after.wav', import.meta.url)).then((r) => r.arrayBuffer()),
+    fetchAsset('./assets/demo-before.wav'),
+    fetchAsset('./assets/demo-after.wav'),
   ])
   const ctx = demoCtx()
   const mk = (buf) => {
@@ -1143,14 +1160,14 @@ $('file').onchange = async (e) => {
 }
 $('sample').onclick = async () => {
   $('fileError').textContent = ''
-  $('vizPhase').textContent = 'Fetching sample'
-  const res = await fetch(new URL('../samples/sean-degraded.wav', import.meta.url))
-  if (!res.ok) {
-    $('vizDetail').textContent = `Sample fetch failed: ${res.status}`
-    log(`sample fetch failed ${res.status}`)
-    return
+  $('vizPhase').textContent = 'Loading sample'
+  try {
+    const bytes = await fetchAsset('./assets/demo-before.wav')
+    await runFile(bytes.slice(0), 'Sample voice note')
+  } catch (err) {
+    $('vizDetail').textContent = err.message
+    log(`sample load failed: ${err.message}`)
   }
-  await runFile(await res.arrayBuffer(), 'Sean sample')
 }
 
 /* -------------------------------------------------------------- record mode --- */

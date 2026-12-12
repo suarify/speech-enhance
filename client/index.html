@@ -76,10 +76,10 @@
   @keyframes blink { from { opacity:.2; } to { opacity:1; } }
 
   main { max-width:1060px; margin:0 auto; padding:clamp(26px,5vw,58px) clamp(16px,5vw,64px) 44px; }
-  h1 { font-size:clamp(32px,7vw,72px); line-height:.95; letter-spacing:-.065em; font-weight:650; margin:0 0 18px; }
-  .free-badge { display:inline-flex; align-items:center; gap:8px; font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; border:1px solid var(--ink); border-radius:999px; padding:7px 14px; margin:0 0 22px; }
-  .lede { font-size:clamp(15px,2.1vw,21px); line-height:1.4; max-width:780px; margin:0 0 20px; color:#222; }
-  .subheader { font-size:13px; line-height:1.65; color:var(--mute); max-width:780px; margin:0 0 34px; }
+  h1 { font-size:clamp(32px,7vw,72px); line-height:.95; letter-spacing:-.065em; font-weight:650; margin:0 0 26px; }
+  .free-badge { display:inline-flex; align-items:center; gap:8px; font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; border:1px solid var(--ink); border-radius:999px; padding:7px 14px; margin:0 0 30px; }
+  .lede { font-size:clamp(15px,2.1vw,21px); line-height:1.5; max-width:780px; margin:0 0 30px; color:#222; }
+  .subheader { font-size:13px; line-height:1.75; color:var(--mute); max-width:780px; margin:0 0 46px; }
   .subheader b { color:var(--ink); font-weight:600; }
 
   .panel { border:1px solid var(--ink); border-radius:var(--sharp); padding:22px; }
@@ -95,7 +95,7 @@
 
 
   /* carousel: transform-driven so the arrows never depend on scroll-snap */
-  .carousel { position:relative; margin-bottom:34px; }
+  .carousel { position:relative; margin-bottom:44px; }
   .cviewport { overflow:hidden; }
   .ctrack { display:flex; gap:16px; transition:transform .45s cubic-bezier(.4,0,.2,1); will-change:transform; }
   .scene { margin:0; flex:0 0 58%; transform:scale(.75); transform-origin:center; opacity:.45; transition:transform .45s ease, opacity .45s ease; }
@@ -332,7 +332,7 @@
     <div class="modal-card">
       <button class="modal-close" id="demoClose" aria-label="Close">&times;</button>
       <h2 id="demoTitle">Hear it for yourself</h2>
-      <p class="modal-sub">A 17 second Malay voice note recorded on a noisy street. Same audio, two versions - flip the switch while it plays.</p>
+      <p class="modal-sub">A 14 second Malay voice note recorded on a noisy street. Same audio, two versions - flip the switch while it plays.</p>
       <div class="demo-loading" id="demoLoading">Loading the pre-rendered sample...</div>
       <div id="demoBody" class="hidden">
         <div class="wavewrap">
