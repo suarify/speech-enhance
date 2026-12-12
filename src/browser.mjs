@@ -4,6 +4,8 @@ import { createEnhanceAPI, peakOf, ENHANCE_DELAY } from './enhance-core.mjs'
 export const ORT_VERSION = '1.23.2'
 export const DEFAULT_ORT_URL =
   `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/ort.webgpu.bundle.min.mjs`
+export const DEFAULT_WASM_ORT_URL =
+  `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/ort.wasm.bundle.min.mjs`
 export const DEFAULT_ASSET_BASE = 'https://cdn.katana.video/carrot/enhance/v/0.1.0/'
 export const GRAPH_FILE = 'chunk_3s_w16.onnx'
 export const WEIGHTS_FILE = 'chunk_3s_w16_weights.bin'
@@ -15,13 +17,28 @@ export async function hasWebGPU() {
   try { return !!(await gpu.requestAdapter()) } catch { return false }
 }
 
+/** WASM SIMD is required by ORT 1.23.2; there is no non-SIMD binary shipped. */
+export function hasWasmSimd() {
+  if (typeof WebAssembly === 'undefined' || typeof WebAssembly.validate !== 'function') return false
+  try {
+    // Minimal module containing a v128 instruction (i8x16.splat).
+    const probe = new Uint8Array([
+      0, 97, 115, 109, 1, 0, 0, 0,
+      1, 5, 1, 96, 0, 1, 123,
+      3, 2, 1, 0,
+      10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11,
+    ])
+    return WebAssembly.validate(probe)
+  } catch { return false }
+}
+
 /**
- * Can this browser run the model at all? WebGPU is fast; the WASM backend is a
- * slow but working fallback (minutes per minute of audio).
+ * Can this browser run the model at all? WebGPU is fast; WASM SIMD is a slow
+ * but working fallback. Devices with neither must use cloud mode.
  */
 export async function enhanceSupported() {
   if (await hasWebGPU()) return true
-  return typeof WebAssembly !== 'undefined'
+  return hasWasmSimd()
 }
 
 /** Which backend will be used: 'webgpu' or 'wasm'. */
@@ -31,7 +48,7 @@ export async function preferredBackend() {
     if (forced === 'wasm') return 'wasm'
     if (forced === 'webgpu') return 'webgpu'
   }
-  return (await hasWebGPU()) ? 'webgpu' : 'wasm'
+  return (await hasWebGPU()) ? 'webgpu' : (hasWasmSimd() ? 'wasm' : null)
 }
 
 async function loadBytes(opts = {}) {
@@ -98,8 +115,10 @@ async function createSession(bytes, opts = {}) {
   let backend = opts.backend ?? await preferredBackend()
   if (backend === 'webgpu' && !(await hasWebGPU())) backend = 'wasm'
 
+  const wasmOrtUrl = opts.wasmOrtUrl ?? DEFAULT_WASM_ORT_URL
+  const ortUrl = backend === 'wasm' ? wasmOrtUrl : (opts.ortUrl ?? DEFAULT_ORT_URL)
   opts.onPhase?.(backend === 'webgpu' ? 'Preparing WebGPU session' : 'Preparing CPU session')
-  const ort = await import(/* @vite-ignore */ opts.ortUrl ?? DEFAULT_ORT_URL)
+  let ort = await import(/* @vite-ignore */ ortUrl)
 
   if (backend === 'wasm') {
     // Single-threaded fallback keeps it working without cross-origin isolation.
@@ -127,6 +146,7 @@ async function createSession(bytes, opts = {}) {
     console.warn('[speechenhance] WebGPU session failed, falling back to WASM:', err)
     opts.onPhase?.('WebGPU unavailable, using CPU')
     backend = 'wasm'
+    ort = await import(/* @vite-ignore */ wasmOrtUrl)
     try { ort.env.wasm.numThreads = 1; ort.env.wasm.simd = true } catch { /* noop */ }
     session = await build('wasm')
   }
@@ -147,6 +167,7 @@ async function createSession(bytes, opts = {}) {
     console.warn('[speechenhance] WebGPU warmup failed, falling back to WASM:', err)
     opts.onPhase?.('WebGPU unavailable, using CPU')
     backend = 'wasm'
+    ort = await import(/* @vite-ignore */ wasmOrtUrl)
     try { ort.env.wasm.numThreads = 1; ort.env.wasm.simd = true } catch { /* noop */ }
     session = await build('wasm')
     activeBackend = backend

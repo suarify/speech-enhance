@@ -8,6 +8,8 @@
 export const CONFIG = {
   /** Self-hosted ORT WebGPU bundle; null = pinned jsDelivr build. */
   ortUrl: null,
+  /** Self-hosted ORT WASM bundle for browsers without WebGPU. */
+  wasmOrtUrl: null,
   /** Self-hosted checkpoint directory; null = default CDN. */
   assetBase: null,
 }

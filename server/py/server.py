@@ -11,9 +11,14 @@ Endpoints:
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import io
 import json
+import os
+import secrets
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -27,6 +32,31 @@ from voicefixer_engine import EnhanceEngine, RATE  # noqa: E402
 ENGINE: EnhanceEngine | None = None
 STATIC_DIRS = ("client", "src", "samples", "LICENSE", "checkpoints")
 API_ONLY = False
+
+# Cloud mode is gated by a password. Override both in the environment.
+CLOUD_PASSWORD = os.environ.get("SPEECHENHANCE_CLOUD_PASSWORD", "suarifybest")
+TOKEN_SECRET = os.environ.get("SPEECHENHANCE_TOKEN_SECRET", secrets.token_hex(32))
+TOKEN_TTL = 86400
+
+
+def issue_token() -> str:
+    payload = str(int(time.time()))
+    sig = hmac.new(TOKEN_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()
+    return f"{payload}.{sig}"
+
+
+def valid_token(header: str) -> bool:
+    if not header.startswith("Bearer "):
+        return False
+    token = header[7:].strip()
+    try:
+        payload, sig = token.split(".", 1)
+        if abs(time.time() - int(payload)) > TOKEN_TTL:
+            return False
+        expected = hmac.new(TOKEN_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(sig, expected)
+    except (ValueError, TypeError):
+        return False
 
 
 def get_engine() -> EnhanceEngine:
@@ -98,9 +128,31 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, f.read_bytes(), types.get(f.suffix, "application/octet-stream"))
 
     def do_POST(self):
+        length = int(self.headers.get("Content-Length", 0))
+        if self.path == "/api/auth":
+            if length <= 0 or length > 65536:
+                return self._send(400, b"invalid Content-Length", "text/plain")
+            try:
+                body = json.loads(self.rfile.read(length))
+                given = str(body.get("password", ""))
+            except Exception:
+                return self._send(400, b"invalid JSON", "text/plain")
+            if not hmac.compare_digest(given, CLOUD_PASSWORD):
+                self.send_response(401)
+                self.send_header("Content-Length", "0")
+                self._cors()
+                self.end_headers()
+                return
+            return self._send(200, json.dumps({"token": issue_token()}).encode(), "application/json")
+
         if self.path != "/api/enhance":
             return self._send(404, b"not found", "text/plain")
-        length = int(self.headers.get("Content-Length", 0))
+        if not valid_token(self.headers.get("Authorization", "")):
+            self.send_response(401)
+            self.send_header("Content-Length", "0")
+            self._cors()
+            self.end_headers()
+            return
         if length <= 0 or length > 200 * 1024 * 1024:
             return self._send(400, b"invalid Content-Length", "text/plain")
         raw = self.rfile.read(length)

@@ -1,4 +1,4 @@
-import { createEnhancer, enhanceSupported, prepareEnhance, peakOf, preferredBackend, getActiveBackend } from '../src/browser.mjs'
+import { createEnhancer, enhanceSupported, hasWasmSimd, prepareEnhance, peakOf, preferredBackend, getActiveBackend } from '../src/browser.mjs'
 import { decodeWav, encodeWav } from '../src/wav.mjs'
 import { resampleAt } from '../src/resample.mjs'
 import { CONFIG } from './config.mjs'
@@ -116,6 +116,7 @@ function ensureModel() {
   log('loading model (offline)')
   modelPromise = prepareEnhance({
     ortUrl: CONFIG.ortUrl ?? undefined,
+    wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined,
     assetBase: CONFIG.assetBase ?? undefined,
     backend,
     onPhase: (t) => { $('vizPhase').textContent = t; log(`phase: ${t}`) },
@@ -152,8 +153,10 @@ function ensureModel() {
 const offlineCapable = await enhanceSupported()
 const backend = offlineCapable ? await preferredBackend() : 'wasm'
 let procMode = 'offline'
+let cloudToken = sessionStorage.getItem('se_cloud_token') || ''
 
 log(`offline capable: ${offlineCapable}, preferred backend: ${backend}`)
+log(`wasm simd: ${hasWasmSimd()}`)
 if (typeof navigator !== 'undefined') {
   if (!navigator.gpu) {
     log('webgpu: navigator.gpu is missing in this browser')
@@ -182,10 +185,16 @@ window.addEventListener('pageshow', (e) => {
 })
 
 function enableButtons() {
-  const ready = procMode === 'cloud' ? true : (offlineCapable && modelReady)
+  const ready = procMode === 'cloud' ? !!cloudToken : (offlineCapable && modelReady)
   $('pick').disabled = !ready
   $('sample').disabled = !ready
   $('start').disabled = !ready || recording
+}
+
+function showCloudGate(show, message) {
+  $('cloudGate').classList.toggle('hidden', !show)
+  if (message) $('gateErr').textContent = message
+  enableButtons()
 }
 
 function setProcMode(next, quiet = false) {
@@ -200,8 +209,11 @@ function setProcMode(next, quiet = false) {
     $('track').classList.remove('busy')
     $('bar').style.width = '0%'
     $('vizPct').textContent = ''
-    $('vizPhase').textContent = 'Cloud mode'
-    $('vizDetail').textContent = 'Files are sent to our server for enhancement. No model download needed.'
+    $('vizPhase').textContent = cloudToken ? 'Cloud mode' : 'Cloud locked'
+    $('vizDetail').textContent = cloudToken
+      ? 'Files are sent to our server for enhancement. No model download needed.'
+      : 'Enter the access password, or self-host the repo instead.'
+    showCloudGate(!cloudToken)
   } else {
     $('vizPhase').textContent = modelReady ? 'Ready' : 'Loading model…'
     $('vizDetail').textContent = modelReady
@@ -215,6 +227,29 @@ function setProcMode(next, quiet = false) {
 
 $('modeOffline').onclick = () => setProcMode('offline')
 $('modeCloud').onclick = () => setProcMode('cloud')
+
+$('cloudUnlock').onclick = async () => {
+  $('gateErr').textContent = ''
+  try {
+    const res = await fetch('/api/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: $('cloudPass').value }),
+    })
+    if (!res.ok) throw new Error('Wrong password')
+    const data = await res.json()
+    cloudToken = data.token
+    sessionStorage.setItem('se_cloud_token', cloudToken)
+    $('cloudPass').value = ''
+    log('cloud access granted')
+    showCloudGate(false)
+    $('vizPhase').textContent = 'Cloud mode'
+    $('vizDetail').textContent = 'Files are sent to our server for enhancement. No model download needed.'
+  } catch (err) {
+    $('gateErr').textContent = err.message
+    log(`cloud unlock failed: ${err.message}`)
+  }
+}
 
 if (!offlineCapable) {
   log('no WebGPU and no WebAssembly, switching to cloud mode')
@@ -436,9 +471,15 @@ async function enhanceInCloud(x) {
     log(`cloud: uploading ${(bytes.byteLength / 1048576).toFixed(2)} MB`)
     const res = await fetch('/api/enhance', {
       method: 'POST',
-      headers: { 'Content-Type': 'audio/wav' },
+      headers: { 'Content-Type': 'audio/wav', 'Authorization': `Bearer ${cloudToken}` },
       body: bytes,
     })
+    if (res.status === 401) {
+      cloudToken = ''
+      sessionStorage.removeItem('se_cloud_token')
+      showCloudGate(true, 'Cloud access expired. Enter the password again.')
+      throw new Error('Cloud access required')
+    }
     if (!res.ok) {
       const text = await res.text().catch(() => '')
       throw new Error(`Cloud enhance failed (${res.status}). ${text.slice(0, 160)}`)
@@ -469,6 +510,7 @@ async function enhanceBuffer(x, label, filename) {
       const enhancer = await createEnhancer({
         peak: peakOf(x),
         ortUrl: CONFIG.ortUrl ?? undefined,
+        wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined,
         assetBase: CONFIG.assetBase ?? undefined,
         backend,
       })
