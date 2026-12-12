@@ -148,8 +148,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/api/enhance":
             return self._send(404, b"not found", "text/plain")
         if not valid_token(self.headers.get("Authorization", "")):
+            # Drain the uploaded body before replying, otherwise the unread
+            # bytes desync the keep-alive connection through Caddy (502).
+            if length > 0:
+                self.rfile.read(length)
             self.send_response(401)
             self.send_header("Content-Length", "0")
+            self.send_header("Connection", "close")
+            self.close_connection = True
             self._cors()
             self.end_headers()
             return
