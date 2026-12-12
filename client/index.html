@@ -75,7 +75,8 @@
   @keyframes blink { from { opacity:.2; } to { opacity:1; } }
 
   main { max-width:1060px; margin:0 auto; padding:clamp(26px,5vw,58px) clamp(16px,5vw,64px) 44px; }
-  h1 { font-size:clamp(32px,7vw,72px); line-height:.95; letter-spacing:-.065em; font-weight:650; margin:0 0 18px; }
+  h1 { font-size:clamp(32px,7vw,72px); line-height:.95; letter-spacing:-.065em; font-weight:650; margin:0 0 14px; }
+  .free-badge { display:inline-flex; align-items:center; gap:8px; font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; border:1px solid var(--ink); border-radius:999px; padding:7px 14px; margin:0 0 16px; }
   .lede { font-size:clamp(15px,2.1vw,21px); line-height:1.4; max-width:780px; margin:0 0 14px; color:#222; }
   .subheader { font-size:13px; line-height:1.65; color:var(--mute); max-width:780px; margin:0 0 26px; }
   .subheader b { color:var(--ink); font-weight:600; }
@@ -171,6 +172,8 @@
   .gateErr { color:var(--bad); font-size:12px; margin:10px 0 0; min-height:14px; }
   .gateSelf { font-size:12px; color:var(--mute); margin:10px 0 0; }
   .gateSelf a { color:var(--ink); }
+  .gateContact { font-size:10px; color:var(--mute); margin:8px 0 0; letter-spacing:.02em; }
+  .gateContact a { color:var(--ink); text-decoration:underline; }
   .failcard { border:1px solid var(--bad); background:#fdf5f5; border-radius:10px; padding:14px; margin-bottom:20px; }
   .failcard b { font-size:13px; color:var(--bad); }
   .failcard p { font-size:12px; color:#444; line-height:1.6; margin:6px 0 10px; }
@@ -247,6 +250,7 @@
 
 <main>
   <h1>Enhance the voice.<br>Restore the take.</h1>
+  <p class="free-badge">100% free · no sign-up · no watermark</p>
   <p class="lede">Clean up audio for free with 100% privacy with Suarify Speech Enhance. It removes background noise, room echo and clipping, then enhances clarity so voice recordings sound as if they were recorded in a professional podcasting studio.</p>
   <p class="subheader"><b>Offline</b> runs the model on your own GPU, nothing leaves the device. <b>Cloud</b> sends the file to our server and needs no download, useful on browsers without WebGPU.</p>
 
@@ -325,7 +329,8 @@
         <button class="action small" type="submit">Unlock</button>
       </form>
       <p class="gateErr" id="gateErr"></p>
-      <p class="gateSelf">Prefer to own it? <a href="https://github.com/suarify/speech-enhance">Download the repo and self-host</a> - no password, no limits.</p>
+      <p class="gateSelf">Prefer to own it? <a href="https://github.com/suarify/speech-enhance">Download the repo and self-host</a> - free, no password, no limits.</p>
+      <p class="gateContact">Keen on cloud access? <a href="mailto:hello@suarify.my">Contact the Suarify team</a></p>
     </div>
 
     <div class="modes vf-space-tight" role="tablist">
