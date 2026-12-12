@@ -31,8 +31,11 @@ function slideStep() {
 }
 
 function paint() {
-  const offset = (viewport.clientWidth - slideWidth()) / 2
-  track.style.transform = `translateX(${offset - activeScene * slideStep()}px)`
+  const w = slideWidth()
+  if (!w) { requestAnimationFrame(paint); return } // layout not ready yet
+  const gap = parseFloat(getComputedStyle(track).columnGap || getComputedStyle(track).gap) || 0
+  const offset = (viewport.clientWidth - w) / 2
+  track.style.transform = `translateX(${offset - activeScene * (w + gap)}px)`
   scenes.forEach((s, i) => s.classList.toggle('is-center', i === activeScene))
   ;[...dots.children].forEach((d, i) => d.setAttribute('aria-current', String(i === activeScene)))
 }
@@ -45,6 +48,9 @@ function goTo(i) {
 $('scenePrev').onclick = () => goTo(activeScene - 1)
 $('sceneNext').onclick = () => goTo(activeScene + 1)
 window.addEventListener('resize', paint)
+window.addEventListener('load', paint)
+document.fonts?.ready.then(paint).catch(() => {})
+requestAnimationFrame(paint)
 paint()
 
 /* ------------------------------------------------------------------ logger --- */
