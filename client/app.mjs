@@ -314,6 +314,7 @@ drawViz()
 /* ------------------------------------------------------------------ model --- */
 let modelReady = false
 let modelPromise = null
+let allowUi = false // nomodel=1: UI usable before the model is fetched
 
 let recording = false
 let busy = false
@@ -520,7 +521,7 @@ window.addEventListener('pageshow', (e) => {
 })
 
 function enableButtons() {
-  const ready = procMode === 'cloud' ? !!cloudToken : (offlineCapable && modelReady)
+  const ready = procMode === 'cloud' ? !!cloudToken : (offlineCapable && (modelReady || allowUi))
   const canUse = ready && !busy && !recording
   $('pick').disabled = !canUse
   $('sample').disabled = !canUse
@@ -614,6 +615,14 @@ if (!offlineCapable) {
   setProcMode('cloud', true)
   $('vizPhase').textContent = 'Cloud mode'
   $('vizDetail').textContent = 'Offline is unavailable here, so cloud mode is active.'
+} else if (new URLSearchParams(location.search).get('nomodel') === '1') {
+  // Screenshots and embeds: skip the 223 MB preload, load lazily on first use.
+  log('nomodel=1, skipping background model download')
+  allowUi = true
+  $('viz').classList.add('hidden')
+  $('track').classList.remove('loading')
+  $('vizPhase').textContent = 'Ready when you are'
+  $('vizDetail').textContent = 'The model loads on first use.'
 } else {
   ensureModel().catch(() => {})
 }
