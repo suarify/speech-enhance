@@ -700,12 +700,54 @@ async function runFile(bytes, label) {
   }
 }
 
-$('pick').onclick = () => $('file').click()
+/* ------------------------------------------------- file drop / pick (1 file) --- */
+const zone = $('dropZone')
+const isAudio = (f) => f.type.startsWith('audio/') || /\.(wav|mp3|m4a|flac|ogg|aac|opus|aiff?)$/i.test(f.name)
+
+async function acceptFile(f) {
+  $('fileError').textContent = ''
+  if (!f) return
+  if (!isAudio(f)) {
+    $('fileError').textContent = 'That is not an audio file. Use WAV, MP3, M4A, FLAC or OGG.'
+    return
+  }
+  await runFile(await f.arrayBuffer(), f.name)
+}
+function resetZone() { zone.classList.remove('hover') }
+
+$('pick').onclick = (e) => { e.stopPropagation(); $('file').click() }
+zone.onclick = () => $('file').click()
+zone.onkeydown = (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click() }
+}
+for (const ev of ['dragenter', 'dragover']) {
+  zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add('hover') })
+}
+for (const ev of ['dragleave', 'dragend']) {
+  zone.addEventListener(ev, (e) => { e.preventDefault(); resetZone() })
+}
+zone.addEventListener('drop', async (e) => {
+  e.preventDefault()
+  resetZone()
+  const files = [...(e.dataTransfer?.files ?? [])]
+  if (files.length === 0) return
+  if (files.length > 1) {
+    $('fileError').textContent = 'One file at a time. Drop a single audio file.'
+    return
+  }
+  await acceptFile(files[0])
+})
 $('file').onchange = async (e) => {
-  const f = e.target.files[0]
-  if (f) await runFile(await f.arrayBuffer(), f.name)
+  const files = [...(e.target.files ?? [])]
+  e.target.value = ''
+  if (files.length > 1) {
+    $('fileError').textContent = 'One file at a time.'
+    return
+  }
+  await acceptFile(files[0])
 }
 $('sample').onclick = async () => {
+  $('fileError').textContent = ''
   $('vizPhase').textContent = 'Fetching sample'
   const res = await fetch(new URL('../samples/sean-degraded.wav', import.meta.url))
   if (!res.ok) {

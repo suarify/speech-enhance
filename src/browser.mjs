@@ -167,22 +167,46 @@ async function createSession(bytes, opts = {}) {
     return new Float32Array(out.audio.data)
   }
 
-  // First run autotunes (WebGPU) or JIT-compiles (WASM); pay it on silence.
+  // Warm up with a real tone instead of silence, then verify the backend
+  // actually emits audio. Some WebGPU drivers create a session successfully
+  // but return silence or NaNs; that must fail here, not on the user's file.
+  const probe = new Float32Array(132300)
+  for (let i = 0; i < probe.length; i++) {
+    const t = i / 44100
+    const gate = 0.5 + 0.5 * Math.sin((Math.PI * (t % 0.5)) / 0.5)
+    probe[i] = 0.3 * Math.sin(2 * Math.PI * 220 * t) * gate
+  }
+  const checkProbe = (y) => {
+    let peak = 0
+    let energy = 0
+    for (let i = 0; i < y.length; i++) {
+      const a = Math.abs(y[i])
+      if (a > peak) peak = a
+      energy += y[i] * y[i]
+    }
+    const rms = Math.sqrt(energy / Math.max(1, y.length))
+    if (!Number.isFinite(peak) || peak < 1e-3 || rms < 1e-4) {
+      throw new Error(`backend produced no usable audio on the probe (peak ${peak.toFixed(4)}, rms ${rms.toFixed(4)})`)
+    }
+    return { peak, rms }
+  }
+
   opts.onPhase?.('Warming up model')
+  let result
   try {
-    await runOnce(new Float32Array(132300))
+    result = checkProbe(await runOnce(probe))
   } catch (err) {
     if (backend !== 'webgpu') throw err
-    console.warn('[speechenhance] WebGPU warmup failed, falling back to WASM:', err)
-    opts.onPhase?.('WebGPU unavailable, using CPU')
+    console.warn('[speechenhance] WebGPU probe failed, falling back to WASM:', err)
+    opts.onPhase?.('WebGPU output unusable, using CPU')
     backend = 'wasm'
     ort = await import(/* @vite-ignore */ wasmOrtUrl)
     try { ort.env.wasm.numThreads = 1; ort.env.wasm.simd = true } catch { /* noop */ }
     session = await build('wasm')
     activeBackend = backend
-    await runOnce(new Float32Array(132300))
+    result = checkProbe(await runOnce(probe))
   }
-  opts.onPhase?.(`Model warmed up (${backend})`)
+  opts.onPhase?.(`Probe passed (${backend}, peak ${result.peak.toFixed(2)})`)
 
   return {
     run(x) {
