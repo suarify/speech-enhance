@@ -781,10 +781,39 @@ function normalizeForPlayback(samples, target = 0.9) {
   return out
 }
 
+/** p90 frame loudness: robust target that ignores silence between words. */
+function frameP90(samples, frame = 2048) {
+  const vals = []
+  for (let i = 0; i + frame <= samples.length; i += frame) {
+    let s = 0
+    for (let j = i; j < i + frame; j++) s += samples[j] * samples[j]
+    vals.push(Math.sqrt(s / frame))
+  }
+  if (!vals.length) return peakOf(samples) || 1e-9
+  vals.sort((a, b) => a - b)
+  return vals[Math.floor(vals.length * 0.9)] || 1e-9
+}
+
+/** Match the restored take to the input's speech loudness, then soft-limit. */
+function loudnessMatch(reference, samples) {
+  const target = frameP90(reference)
+  const current = frameP90(samples)
+  const gain = Math.max(0.2, Math.min(8, target / (current || 1e-9)))
+  const out = new Float32Array(samples.length)
+  for (let i = 0; i < samples.length; i++) {
+    let v = samples[i] * gain
+    const a = Math.abs(v)
+    if (a > 0.85) v = Math.sign(v) * (0.85 + 0.13 * Math.tanh((a - 0.85) / 0.13))
+    out[i] = v
+  }
+  log(`loudness: gain ${(20 * Math.log10(gain)).toFixed(1)} dB`)
+  return out
+}
+
 function setResult(beforeSamples, afterSamples, filename) {
   const ctx = audioCtx()
   const before = normalizeForPlayback(beforeSamples)
-  const after = normalizeForPlayback(afterSamples)
+  const after = loudnessMatch(before, afterSamples)
 
   const mk = (samples) => {
     const b = ctx.createBuffer(1, samples.length, RATE)
