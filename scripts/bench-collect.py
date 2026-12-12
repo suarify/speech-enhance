@@ -11,12 +11,15 @@ RATE = 48000
 
 LABELS = {
     "input": "Input (degraded)",
-    "baseline-16k": "Baseline: 16 kHz round trip",
     "voicefixer": "VoiceFixer (246 MB)",
-    "novasr": "NovaSR (0.2 MB)",
-    "lavasr": "LavaSR (52 MB)",
-    "hifiganbwe": "HiFiGAN-BWE (4 MB)",
-    "apbwe": "AP-BWE (114 MB)",
+    "novasr": "NovaSR 0.2 MB, bandwidth extension",
+    "gtcrn": "GTCRN 0.5 MB, denoiser",
+    "dpdfnet2": "DPDFNet2 48k HR, 10 MB denoiser",
+    "dereverb": "MixDirective dereverb, 6 MB",
+    "lavasr": "LavaSR 52 MB, bandwidth extension",
+    "hifiganbwe": "HiFiGAN-BWE 4 MB, bandwidth extension",
+    "apbwe": "AP-BWE 114 MB, bandwidth extension",
+    "baseline-16k": "Baseline: 16 kHz round trip",
 }
 
 rows = []

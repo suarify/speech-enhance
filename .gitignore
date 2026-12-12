@@ -3,11 +3,9 @@ samples/*.wav
 node_modules/
 .venv-dfn/
 dist/
-*.part
 __pycache__/
 .pytest_cache/
 .DS_Store
-
+*.part
 bench/.models/
-bench/out/
 bench/shot.png

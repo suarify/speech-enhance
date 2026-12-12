@@ -85,6 +85,10 @@ async function main() {
   for (const dir of ['client', 'src', 'samples', 'LICENSE']) {
     await copyTree(join(ROOT, dir), join(DIST, dir))
   }
+  // Model bench page (static; its WAVs are committed under bench/out).
+  await copyTree(join(ROOT, 'bench'), join(DIST, 'bench'))
+  await rm(join(DIST, 'bench', '.models'), { recursive: true, force: true })
+  await rm(join(DIST, 'bench', 'serve.py'), { force: true })
   // robots.txt / sitemap.xml / llms.txt must sit at the site root.
   await copyTree(join(ROOT, 'public'), DIST)
   console.log('copied client, src, samples, LICENSE, public')

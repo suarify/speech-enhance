@@ -10,16 +10,6 @@
     "above_6k_pct": 3.67
   },
   {
-    "key": "baseline-16k",
-    "file": "out/baseline-16k.wav",
-    "label": "Baseline: 16 kHz round trip",
-    "seconds": 13.7,
-    "peak": 0.91,
-    "rms_db": -20.4,
-    "centroid_hz": 2159,
-    "above_6k_pct": 1.8
-  },
-  {
     "key": "voicefixer",
     "file": "out/voicefixer.wav",
     "label": "VoiceFixer (246 MB)",
@@ -32,7 +22,7 @@
   {
     "key": "novasr",
     "file": "out/novasr.wav",
-    "label": "NovaSR (0.2 MB)",
+    "label": "NovaSR 0.2 MB, bandwidth extension",
     "seconds": 13.7,
     "peak": 0.77,
     "rms_db": -20.4,
@@ -40,9 +30,39 @@
     "above_6k_pct": 2.29
   },
   {
+    "key": "gtcrn",
+    "file": "out/gtcrn.wav",
+    "label": "GTCRN 0.5 MB, denoiser",
+    "seconds": 13.7,
+    "peak": 0.81,
+    "rms_db": -20.3,
+    "centroid_hz": 1987,
+    "above_6k_pct": 1.3
+  },
+  {
+    "key": "dpdfnet2",
+    "file": "out/dpdfnet2.wav",
+    "label": "DPDFNet2 48k HR, 10 MB denoiser",
+    "seconds": 13.7,
+    "peak": 0.82,
+    "rms_db": -20.5,
+    "centroid_hz": 2069,
+    "above_6k_pct": 1.6
+  },
+  {
+    "key": "dereverb",
+    "file": "out/dereverb.wav",
+    "label": "MixDirective dereverb, 6 MB",
+    "seconds": 13.7,
+    "peak": 0.98,
+    "rms_db": -20.9,
+    "centroid_hz": 1941,
+    "above_6k_pct": 0.88
+  },
+  {
     "key": "lavasr",
     "file": "out/lavasr.wav",
-    "label": "LavaSR (52 MB)",
+    "label": "LavaSR 52 MB, bandwidth extension",
     "seconds": 13.7,
     "peak": 0.68,
     "rms_db": -17.4,
@@ -52,7 +72,7 @@
   {
     "key": "hifiganbwe",
     "file": "out/hifiganbwe.wav",
-    "label": "HiFiGAN-BWE (4 MB)",
+    "label": "HiFiGAN-BWE 4 MB, bandwidth extension",
     "seconds": 13.7,
     "peak": 0.98,
     "rms_db": -19.9,
@@ -62,11 +82,21 @@
   {
     "key": "apbwe",
     "file": "out/apbwe.wav",
-    "label": "AP-BWE (114 MB)",
+    "label": "AP-BWE 114 MB, bandwidth extension",
     "seconds": 13.7,
     "peak": 0.98,
     "rms_db": -18.0,
     "centroid_hz": 15835,
     "above_6k_pct": 91.15
+  },
+  {
+    "key": "baseline-16k",
+    "file": "out/baseline-16k.wav",
+    "label": "Baseline: 16 kHz round trip",
+    "seconds": 13.7,
+    "peak": 0.91,
+    "rms_db": -20.4,
+    "centroid_hz": 2159,
+    "above_6k_pct": 1.8
   }
 ]
