@@ -236,10 +236,10 @@
       </span>
       <div class="gateTitle">Cloud mode is locked</div>
       <p class="gateSub">Enter the access password to reveal server-side enhancement, or self-host the repo for unlimited local use.</p>
-      <div class="gateRow">
+      <form class="gateRow" id="cloudForm">
         <input id="cloudPass" type="password" placeholder="Password" autocomplete="current-password" aria-label="Cloud password">
-        <button class="action small" id="cloudUnlock">Unlock</button>
-      </div>
+        <button class="action small" type="submit">Unlock</button>
+      </form>
       <p class="gateErr" id="gateErr"></p>
       <p class="gateSelf">Prefer to own it? <a href="https://github.com/suarifyos/voicefixer-web">Download the repo and self-host</a> - no password, no limits.</p>
     </div>

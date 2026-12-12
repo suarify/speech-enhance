@@ -262,7 +262,8 @@ function setProcMode(next, quiet = false) {
 $('modeOffline').onclick = () => setProcMode('offline')
 $('modeCloud').onclick = () => setProcMode('cloud')
 
-$('cloudUnlock').onclick = async () => {
+$('cloudForm').onsubmit = async (e) => {
+  e.preventDefault()
   $('gateErr').textContent = ''
   try {
     const res = await fetch('/api/auth', {
