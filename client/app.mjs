@@ -603,6 +603,8 @@ $('modeCloud').onclick = () => setProcMode('cloud')
 $('cloudToggle').onclick = () => setProcMode(procMode === 'cloud' ? 'offline' : 'cloud')
 $('cloudCancel').onclick = () => setProcMode('offline')
 
+const fastBackend = () => new URLSearchParams(location.search).get('fastwasm') === '1' ? 'wasm' : undefined
+
 function setEngine(next) {
   engine = next
   $('engineFull').setAttribute('aria-pressed', String(next === 'full'))
@@ -613,7 +615,7 @@ function setEngine(next) {
   if (next === 'fast') {
     $('vizPhase').textContent = 'Loading fast engine'
     $('vizDetail').textContent = 'ModVC plus NovaSR, about 27 MB. Fast denoise and bandwidth, no dereverb.'
-    prepareFast({ ortUrl: CONFIG.ortUrl ?? undefined, wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined })
+    prepareFast({ backend: fastBackend(), ortUrl: CONFIG.ortUrl ?? undefined, wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined })
       .then(() => {
         fastReady = true
         enableButtons()
@@ -679,7 +681,7 @@ if (!offlineCapable) {
   $('vizPhase').textContent = 'Ready when you are'
   $('vizDetail').textContent = 'The model loads on first use.'
 } else if (engine === 'fast') {
-  prepareFast({ ortUrl: CONFIG.ortUrl ?? undefined, wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined })
+  prepareFast({ backend: fastBackend(), ortUrl: CONFIG.ortUrl ?? undefined, wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined })
     .then(() => {
       fastReady = true
       enableButtons()
@@ -1054,6 +1056,7 @@ function serveCached(key, x, label, filename) {
 
 async function runFast(x) {
   return enhanceFast(x, {
+    backend: fastBackend(),
     ortUrl: CONFIG.ortUrl ?? undefined,
     wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined,
     onPhase: (p) => { $('vizPhase').textContent = p },
