@@ -28,7 +28,7 @@ LABELS = {
 # Wall-clock seconds for the 13.7 s take, measured on the 4 vCPU CPU-only host.
 # Only models we actually timed appear here; the rest render as a dash.
 TIMINGS = {
-    "voicefixer": 15.8,
+    "voicefixer": 10.2,
     "novasr": 1.28,
     "gtcrn": 1.22,
     "modvc": 0.61,

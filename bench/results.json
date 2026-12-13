@@ -18,12 +18,12 @@
     "label": "VoiceFixer (246 MB)",
     "seconds": 13.7,
     "peak": 0.97,
-    "rms_db": -20.4,
-    "centroid_hz": 3730,
-    "above_6k_pct": 4.48,
-    "speech_band_pct": 33.04,
+    "rms_db": -20.3,
+    "centroid_hz": 3797,
+    "above_6k_pct": 4.45,
+    "speech_band_pct": 32.64,
     "clarity": 9.5,
-    "time_s": 15.8
+    "time_s": 10.2
   },
   {
     "key": "novasr",
