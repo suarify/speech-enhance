@@ -9,3 +9,5 @@ __pycache__/
 *.part
 bench/.models/
 bench/shot.png
+
+.venv-onnx/

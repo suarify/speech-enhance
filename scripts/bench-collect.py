@@ -43,9 +43,9 @@ TIMINGS = {
 # across repeated A/B listens and matches the spectral measurements.
 CLARITY = {
     "voicefixer": 9.5,
-    "modvc": 8.0,
-    "gtcrn": 7.5,
-    "dpdfnet2": 7.5,
+    "dpdfnet2": 8.5,
+    "gtcrn": 8.0,
+    "modvc": 7.5,
     "resemble": 7.0,
     "dereverb": 6.0,
     "novasr": 6.5,

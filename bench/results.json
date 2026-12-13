@@ -48,7 +48,7 @@
     "centroid_hz": 1987,
     "above_6k_pct": 1.3,
     "speech_band_pct": 32.47,
-    "clarity": 7.5,
+    "clarity": 8.0,
     "time_s": 1.22
   },
   {
@@ -61,7 +61,7 @@
     "centroid_hz": 2245,
     "above_6k_pct": 2.44,
     "speech_band_pct": 35.84,
-    "clarity": 8.0,
+    "clarity": 7.5,
     "time_s": 0.61
   },
   {
@@ -100,7 +100,7 @@
     "centroid_hz": 2069,
     "above_6k_pct": 1.6,
     "speech_band_pct": 33.01,
-    "clarity": 7.5,
+    "clarity": 8.5,
     "time_s": 4.43
   },
   {

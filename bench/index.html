@@ -3,14 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Speech restoration models - local bench</title>
+<title>SpeechEnhance bench - model comparison</title>
 <style>
   :root { --ink:#111; --mute:#6b6b6b; --line:#e6e6e6; --bad:#b91c1c; --ok:#15803d; }
   * { box-sizing:border-box; }
   body { margin:0; background:#fff; color:var(--ink); font:15px/1.55 "Inter",-apple-system,"Segoe UI",Arial,sans-serif; }
   header { padding:22px clamp(16px,5vw,56px); border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
-  .mark { font-weight:700; letter-spacing:-.04em; font-size:22px; }
+  .brand { display:flex; flex-direction:column; gap:7px; min-width:230px; }
+  .mark { font-weight:700; letter-spacing:-.04em; font-size:22px; line-height:1; }
   .mark span { font-weight:400; color:var(--mute); }
+  .rule { height:1px; background:var(--ink); }
+  .sub { font-size:10px; font-weight:700; letter-spacing:.24em; text-transform:uppercase; color:var(--mute); }
   nav a { color:var(--ink); font-size:13px; margin-left:18px; }
   main { max-width:960px; margin:0 auto; padding:clamp(24px,5vw,52px) clamp(16px,5vw,56px) 60px; }
   h1 { font-size:clamp(28px,5vw,44px); letter-spacing:-.05em; line-height:1; margin:0 0 10px; }
@@ -66,7 +69,11 @@
 </head>
 <body>
 <header>
-  <div class="mark">SPEECH<span>BENCH</span></div>
+  <div class="brand">
+    <div class="mark">Speech<span>Enhance</span></div>
+    <div class="rule"></div>
+    <div class="sub">bench</div>
+  </div>
   <nav><a href="/">Main app</a><a href="https://speech-enhance.suarify.my">Live site</a></nav>
 </header>
 
@@ -108,7 +115,7 @@
     <li><b>Fastest usable stack</b> is ModVC for noise then NovaSR for bandwidth: 1.9 s total for 13.7 s of audio, versus 15.8 s for VoiceFixer alone. For a 30 s clip that projects to roughly 4 s instead of 35 s. Both are small enough to ship in WASM. The INT8 ModVC export was tested but cannot create a session in ORT Web, so the app uses the FP32 graph.</li>
     <li><b>Input level matters, but brute force is not better</b>: a p90 frame level of 0.8 (<code>modvc-gnorm</code>) pushed the above-6 kHz share to 1.69% and the noise floor to -61 dB, yet speech-band energy fell from 36% to 25%, so it sounds duller. A 10x boost helped the floor but also lost speech band, and three repeated passes made the output worse. The app uses a single pass with a 0.8 peak gain.</li>
     <li><b>Resemble</b> is the newest denoiser we checked. Its ONNX denoiser works (5.85 s, 40 MB) and sounds clean, but it is slower and larger than ModVC. The separate enhancer stage is much larger and was not used.</li>
-    <li><b>VoiceFixer batching</b> is not a free win. The graph input is fixed at <code>[1, 132300]</code>, so each 3 s window needs its own session. Two sessions cut the 13.7 s take from 18.5 s to 14.0 s; four sessions were slower at 16.6 s and use four copies of the 246 MB weights. The fast chain is the better answer.</li>
+    <li><b>VoiceFixer speed</b> has three measured levers: a tighter hop (2.60 s to 2.89 s, one window fewer, 15.1 s to 12.9 s), two sessions (10.3 s, about 32% off), and a larger batch, which was slower (5.94 s for two windows against 2.47 s each). Five windows is the floor for a 13.7 s clip because a window is 3 s. A GPU is the only big step left.</li>
     <li>All of these are far smaller than VoiceFixer's 246 MB, which is why they are worth keeping as WASM companions even if none replaces it.</li>
   </ul>
 
@@ -116,16 +123,18 @@
     <b>How this was measured</b>
     <p>Every clip above is attached and playable, so you can judge with your own ears rather than trusting a table. All engines processed the same 13.7 second Malay take (band-limited to 7.5 kHz, 20 dB SNR street noise, light clipping), and every output was loudness matched to the input on p90 frame level before measuring, so no engine is flattered or penalised by gain.</p>
     <p>Centroid and above-6 kHz share come from an FFT over the whole file. The quadrant's clarity score is our A/B listening judgement, corrected with the spectrum data: hiss and white noise removed, voice kept full, no metallic top end. It is subjective, but the order was stable across repeated listens. Speed is wall clock on a 4 vCPU CPU-only host, single run after load, so treat it as an order of magnitude rather than a benchmark.</p>
-    <p>Reproduce it: <code>python scripts/bench-models.py</code>, <code>scripts/bench-sherpa.py</code>, <code>scripts/bench-bwe-raw.py</code>, <code>scripts/bench-resemble.py</code>, <code>scripts/bench-modvc.py</code>, then <code>python bench/serve.py</code>. Weights download on first run and are not committed.</p>
+    <p>Reproduce it: <code>python scripts/bench-models.py</code>, <code>scripts/bench-sherpa.py</code>, <code>scripts/bench-bwe-raw.py</code>, <code>scripts/bench-resemble.py</code>, <code>scripts/bench-modvc.py</code>, <code>scripts/bench-vf-hop.py</code>, then <code>python bench/serve.py</code>. Weights download on first run and are not committed.</p>
   <div class="conclusion">
     <h2>Conclusion, and how we tried to make VoiceFixer faster</h2>
     <p><b>VoiceFixer is still the clearest output.</b> It removed the street hiss and white noise, kept the voice full, and rebuilt the top octave in one pass at 15.8 s for 13.7 s of audio. Nothing else here does noise, reverb and bandwidth together. GTCRN, DPDFNet2 and ModVC are usable denoisers, but narrow. NovaSR and the BWE models do not denoise at all.</p>
     <p>The best speed trade is the <strong>Fast mode now in the app</strong>: ModVC for noise plus NovaSR for bandwidth, 1.9 s for the same take on CPU and about 8 s in the browser on an integrated GPU. Comparable hiss removal, not the same dereverb or declip.</p>
     <ul>
       <li><b>Gain sweep</b>: a 10x boost lowered the noise floor but cut speech band from 36% to 24%. A p90 match cut above-6 kHz energy to 1.69% but sounded dull. Three repeated passes made it worse. One pass at 0.8 peak won.</li>
-      <li><b>Two VoiceFixer sessions</b>: 18.5 s to 14.0 s, about 24% faster. Four sessions were slower at 16.6 s and need four copies of the weights.</li>
+      <li><b>Batch the graph</b>: rebuilding the input as <code>[N, 132300]</code> works, but on CPU two windows took 5.94 s against 2.47 s each run alone, so batching is slower. Rejected.</li>
+      <li><b>Bigger hop</b>: fade 0.2 s and margin 0.1 s gave a 2.60 s hop and 6 windows. Tightening to fade 0.05 s and margin 0.03 s gave a 2.89 s hop and 5 windows, 15.1 s to 12.9 s with the same output quality. A 3 s window makes 5 windows the floor for a 13.7 s clip.</li>
+      <li><b>Two sessions</b>: with the tighter hop, two concurrent sessions took 10.3 s and three took 9.8 s, so about 32% off the original. Each session holds its own 234 MB of weights, which is fine on a server and too heavy for a phone.</li>
       <li><b>INT8 ModVC</b>: 22 MB instead of 26 MB, but ORT Web cannot create a session from the dynamically quantised graph. Rejected.</li>
-      <li><b>Next approach for the same quality at lower time</b>: keep VoiceFixer as the full-quality option, expose the fast chain for short clips, and only spend the 246 MB download when the user asks for Full. Two-session batching is the remaining CPU lever, but it costs memory and gives 24%, not 10x.</li>
+      <li><b>What is left</b>: a GPU is the only large step. The same graph on WebGPU in the browser removes the CPU bottleneck, and the fast chain already covers short clips in under 10 s. Quantising VoiceFixer itself was not tested and is the next honest experiment.</li>
     </ul>
   </div>
 </main>
