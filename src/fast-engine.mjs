@@ -43,8 +43,9 @@ export async function prepareFast(opts = {}) {
     let backend = opts.backend ?? (await hasWebGPU() ? 'webgpu' : 'wasm')
     let ort = await loadOrt(backend, opts)
     opts.onPhase?.(`Fast engine: downloading models (${backend})`)
+    const modvcName = backend === 'wasm' ? 'modvc_denoiser_int8.onnx' : 'modvc_denoiser.onnx'
     const [modvcBytes, novaBytes] = await Promise.all([
-      fetchModel('modvc_denoiser.onnx'),
+      fetchModel(modvcName),
       fetchModel('novasr.onnx'),
     ])
     const build = (runtime) => (bytes) => runtime.InferenceSession.create(bytes, {
