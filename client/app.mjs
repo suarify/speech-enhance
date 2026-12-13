@@ -477,6 +477,7 @@ const offlineCapable = await enhanceSupported()
 const backend = offlineCapable ? await preferredBackend() : 'wasm'
 let procMode = 'offline'
 let engine = new URLSearchParams(location.search).get('engine') === 'fast' ? 'fast' : 'full'
+let fastReady = false
 let cloudToken = sessionStorage.getItem('se_cloud_token') || ''
 let forcedBackend = null
 
@@ -540,7 +541,7 @@ window.addEventListener('pageshow', (e) => {
 })
 
 function enableButtons() {
-  const ready = procMode === 'cloud' ? !!cloudToken : (offlineCapable && (modelReady || allowUi))
+  const ready = procMode === 'cloud' ? !!cloudToken : (offlineCapable && (modelReady || fastReady || allowUi))
   const canUse = ready && !busy && !recording
   $('pick').disabled = !canUse
   $('sample').disabled = !canUse
@@ -614,6 +615,8 @@ function setEngine(next) {
     $('vizDetail').textContent = 'ModVC plus NovaSR, about 27 MB. Fast denoise and bandwidth, no dereverb.'
     prepareFast({ ortUrl: CONFIG.ortUrl ?? undefined, wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined })
       .then(() => {
+        fastReady = true
+        enableButtons()
         $('vizPhase').textContent = 'Fast engine ready'
         $('vizDetail').textContent = 'Nothing is uploaded. Denoise and bandwidth run on this device.'
         setStatus('ready', 'FAST ENGINE READY')
@@ -678,6 +681,8 @@ if (!offlineCapable) {
 } else if (engine === 'fast') {
   prepareFast({ ortUrl: CONFIG.ortUrl ?? undefined, wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined })
     .then(() => {
+      fastReady = true
+      enableButtons()
       $('vizPhase').textContent = 'Fast engine ready'
       $('vizDetail').textContent = 'ModVC plus NovaSR, cached on this device. Nothing is uploaded.'
       setStatus('ready', 'FAST ENGINE READY')
