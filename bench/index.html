@@ -73,8 +73,10 @@
   .fit-table th { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); }
   .fit-table td { padding:7px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
   .fit-table td.num { font-variant-numeric:tabular-nums; }
-  .scorebar { height:6px; background:#eee; border-radius:999px; overflow:hidden; min-width:60px; }
+  .scorebar { height:6px; background:#eee; border-radius:999px; overflow:hidden; min-width:48px; flex:1; }
   .scorebar i { display:block; height:100%; background:var(--ink); }
+  .scorecell { display:flex; align-items:center; gap:8px; min-width:96px; }
+  .scorecell b { font-variant-numeric:tabular-nums; min-width:22px; text-align:right; }
   .live-fail { color:var(--bad); font-weight:700; }
   footer { border-top:1px solid var(--line); padding:18px clamp(16px,5vw,56px); font-size:12px; color:var(--mute); }
 </style>
@@ -272,7 +274,7 @@ for (const r of ordered) {
         + `<td class="num">${d.dl.toFixed(1)} s</td><td class="num">${d.init.toFixed(2)} s</td>`
         + `<td class="num">${d.rtf.toFixed(2)}</td><td class="num">${d.lag} s</td>`
         + `<td class="num"><b>${d.total.toFixed(1)} s</b></td><td class="num">${d.eff.toFixed(1)}x</td>`
-        + `<td><div class="scorebar"><i style="width:${Math.round(d.fileScore)}%"></i></div>${Math.round(d.fileScore)}</td>`
+        + `<td><div class="scorecell"><div class="scorebar"><i style="width:${Math.round(d.fileScore)}%"></i></div><b>${Math.round(d.fileScore)}</b></div></td>`
         + `<td class="num">${Math.round(d.liveScore)} ${live}</td></tr>`
     }
     document.getElementById('fit').innerHTML = h + '</tbody></table>'
