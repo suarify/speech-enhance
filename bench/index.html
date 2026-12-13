@@ -76,7 +76,7 @@
 
   <div class="verdict">
     <b>Verdict: no single model replaces VoiceFixer, but ModVC is a serious fast path.</b>
-    <p><strong>ModVC</strong> (26 MB, INT8 22 MB) denoised the take in 0.61 s, about 26 times faster than VoiceFixer, and ships an ONNX graph aimed at WebGPU and WASM. GTCRN (0.5 MB, 1.22 s), DPDFNet2 (10 MB, 4.43 s) and Resemble denoise (40 MB, 5.85 s) are also real denoisers. All four remove noise but do not rebuild bandwidth, so speech stays narrow. <strong>NovaSR</strong> (0.2 MB, 1.28 s) is the opposite: bandwidth extension with no denoising. VoiceFixer remains the only single model doing noise, reverb and bandwidth together. LavaSR, HiFiGAN-BWE and AP-BWE are bandwidth extension only and mostly synthesise high frequency on a noisy take, which reads as hiss.</p>
+    <p><strong>ModVC</strong> (26 MB) denoised the take in 0.61 s, about 26 times faster than VoiceFixer, and ships an ONNX graph aimed at WebGPU and WASM. GTCRN (0.5 MB, 1.22 s), DPDFNet2 (10 MB, 4.43 s) and Resemble denoise (40 MB, 5.85 s) are also real denoisers. All four remove noise but do not rebuild bandwidth, so speech stays narrow. <strong>NovaSR</strong> (0.2 MB, 1.28 s) is the opposite: bandwidth extension with no denoising. VoiceFixer remains the only single model doing noise, reverb and bandwidth together. LavaSR, HiFiGAN-BWE and AP-BWE are bandwidth extension only and mostly synthesise high frequency on a noisy take, which reads as hiss.</p>
   </div>
 
   <table>

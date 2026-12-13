@@ -14,7 +14,7 @@ LABELS = {
     "voicefixer": "VoiceFixer (246 MB)",
     "novasr": "NovaSR 0.2 MB, bandwidth extension",
     "gtcrn": "GTCRN 0.5 MB, denoiser",
-    "modvc": "ModVC 26 MB, denoiser (INT8 22 MB)",
+    "modvc": "ModVC 26 MB, denoiser",
     "modvc-gnorm": "ModVC with p90 level match, denoiser",
     "resemble": "Resemble denoise 40 MB, denoiser",
     "dpdfnet2": "DPDFNet2 48k HR, 10 MB denoiser",

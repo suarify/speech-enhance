@@ -54,7 +54,7 @@
   {
     "key": "modvc",
     "file": "out/modvc.wav",
-    "label": "ModVC 26 MB, denoiser (INT8 22 MB)",
+    "label": "ModVC 26 MB, denoiser",
     "seconds": 13.7,
     "peak": 0.94,
     "rms_db": -20.0,
