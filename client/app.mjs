@@ -32,12 +32,14 @@ function slideStep() {
 }
 
 function paint() {
-  const w = slideWidth()
-  if (!w) { requestAnimationFrame(paint); return } // layout not ready yet
-  const gap = parseFloat(getComputedStyle(track).columnGap || getComputedStyle(track).gap) || 0
-  const offset = (viewport.clientWidth - w) / 2
-  track.style.transform = `translateX(${offset - activeScene * (w + gap)}px)`
   scenes.forEach((s, i) => s.classList.toggle('is-center', i === activeScene))
+  void track.offsetWidth // layout with the new active width before measuring
+  const scene = scenes[activeScene]
+  const w = scene.offsetWidth
+  if (!w) { requestAnimationFrame(paint); return } // layout not ready yet
+  const x = scene.offsetLeft - scenes[0].offsetLeft
+  const offset = (viewport.clientWidth - w) / 2
+  track.style.transform = `translateX(${offset - x}px)`
   ;[...dots.children].forEach((d, i) => d.setAttribute('aria-current', String(i === activeScene)))
 }
 
