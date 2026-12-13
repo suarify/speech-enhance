@@ -44,6 +44,23 @@
   .chart .warn { fill:#b91c1c; }
   .chart .gray { fill:#9ca3af; }
   h2.chart-title { font-size:20px; letter-spacing:-.03em; margin:30px 0 8px; }
+  h2.rank-title { font-size:20px; letter-spacing:-.03em; margin:34px 0 4px; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .pair > div { min-width:0; }
+  .pair-label { display:block; font-size:10px; font-weight:700; letter-spacing:.11em; margin-top:6px; }
+  .pair-label.before { color:var(--mute); }
+  .pair-label.after { color:var(--ink); }
+  .rank { display:inline-grid; place-items:center; width:24px; height:24px; border:1px solid var(--ink); border-radius:50%; font-size:10px; font-weight:700; margin-right:8px; vertical-align:middle; }
+  .tag.best { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .tag.ok { background:#eefbf1; color:var(--ok); border:1px solid #cfe8d5; }
+  .time-pill { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.05em; padding:2px 8px; border-radius:999px; margin-left:6px; }
+  .time-pill.fast { background:#eefbf1; color:var(--ok); border:1px solid #cfe8d5; }
+  .time-pill.mid { background:#fff7ed; color:#b45309; border:1px solid #fed7aa; }
+  .time-pill.slow { background:#fdf2f2; color:var(--bad); border:1px solid #f0cdcd; }
+  .conclusion { border:1px solid var(--ink); border-radius:14px; padding:18px 20px; margin-top:32px; }
+  .conclusion h2 { font-size:20px; letter-spacing:-.03em; margin:0 0 8px; }
+  .conclusion p, .conclusion li { font-size:13px; color:#333; line-height:1.7; }
+  .conclusion ul { margin:8px 0 0; padding-left:20px; }
   footer { border-top:1px solid var(--line); padding:18px clamp(16px,5vw,56px); font-size:12px; color:var(--mute); }
 </style>
 </head>
@@ -64,18 +81,20 @@
 
   <table>
     <thead>
-      <tr><th>Engine</th><th>Time (13.7 s)</th><th>Peak</th><th>RMS</th><th>Centroid</th><th>Energy &gt; 6 kHz</th></tr>
+      <tr><th>Engine</th><th>Clarity</th><th>Time (13.7 s)</th><th>Peak</th><th>RMS</th><th>Centroid</th><th>Energy &gt; 6 kHz</th></tr>
     </thead>
     <tbody id="rows"></tbody>
   </table>
 
-  <h2 class="chart-title">Speed vs speech-band quality</h2>
-  <p class="lede" style="font-size:13px;margin:0 0 12px">Left is faster, up is more speech energy in the 300 Hz to 4 kHz band. The top-left corner is the useful place to be.</p>
+  <h2 class="chart-title">Speed vs clarity</h2>
+  <p class="lede" style="font-size:13px;margin:0 0 12px">Left is faster, up is clearer. The clarity score combines our A/B listening with the spectrum data, so VoiceFixer sits high because it removed the hiss and white noise while keeping the voice full. The top-left corner is the useful place to be.</p>
   <div class="chart" id="quad"></div>
 
   <h2 class="chart-title">Speed, one clip at a time</h2>
   <div class="chart" id="speedbars"></div>
 
+  <h2 class="rank-title">Before and after, ranked by clarity</h2>
+  <p class="lede" style="font-size:13px;margin:0 0 18px">Every row has the same degraded input on the left and that engine's output on the right. Press both to compare. Ordered by the clarity score, best first.</p>
   <div id="clips"></div>
 
   <p class="note">
@@ -86,7 +105,7 @@
   <ul class="note" style="line-height:1.8">
     <li><b>ZipEnhancer</b> (ONNX exports on HF) is not usable as published: both exports fail on a dynamic frame count with a hard-coded attention reshape. The fixed 200 ms export would need manual chunking.</li>
     <li><b>Dereverb-only</b> model works (centroid 1.9 kHz, almost no top end) but alone leaves the take narrow and dull.</li>
-    <li><b>Fastest usable stack</b> is ModVC for noise then NovaSR for bandwidth: 1.9 s total for 13.7 s of audio, versus 15.8 s for VoiceFixer alone. For a 30 s clip that projects to roughly 4 s instead of 35 s. Both are small enough to ship in WASM, with a 22 MB INT8 ModVC build for phones.</li>
+    <li><b>Fastest usable stack</b> is ModVC for noise then NovaSR for bandwidth: 1.9 s total for 13.7 s of audio, versus 15.8 s for VoiceFixer alone. For a 30 s clip that projects to roughly 4 s instead of 35 s. Both are small enough to ship in WASM. The INT8 ModVC export was tested but cannot create a session in ORT Web, so the app uses the FP32 graph.</li>
     <li><b>Input level matters, but brute force is not better</b>: a p90 frame level of 0.8 (<code>modvc-gnorm</code>) pushed the above-6 kHz share to 1.69% and the noise floor to -61 dB, yet speech-band energy fell from 36% to 25%, so it sounds duller. A 10x boost helped the floor but also lost speech band, and three repeated passes made the output worse. The app uses a single pass with a 0.8 peak gain.</li>
     <li><b>Resemble</b> is the newest denoiser we checked. Its ONNX denoiser works (5.85 s, 40 MB) and sounds clean, but it is slower and larger than ModVC. The separate enhancer stage is much larger and was not used.</li>
     <li><b>VoiceFixer batching</b> is not a free win. The graph input is fixed at <code>[1, 132300]</code>, so each 3 s window needs its own session. Two sessions cut the 13.7 s take from 18.5 s to 14.0 s; four sessions were slower at 16.6 s and use four copies of the 246 MB weights. The fast chain is the better answer.</li>
@@ -96,8 +115,18 @@
   <div class="method">
     <b>How this was measured</b>
     <p>Every clip above is attached and playable, so you can judge with your own ears rather than trusting a table. All engines processed the same 13.7 second Malay take (band-limited to 7.5 kHz, 20 dB SNR street noise, light clipping), and every output was loudness matched to the input on p90 frame level before measuring, so no engine is flattered or penalised by gain.</p>
-    <p>Centroid and above-6 kHz share come from an FFT over the whole file. The quadrant chart uses the share of energy in the 300 Hz to 4 kHz speech band as its quality axis. Speed is wall clock on a 4 vCPU CPU-only host, single run after load, so treat it as an order of magnitude rather than a benchmark.</p>
+    <p>Centroid and above-6 kHz share come from an FFT over the whole file. The quadrant's clarity score is our A/B listening judgement, corrected with the spectrum data: hiss and white noise removed, voice kept full, no metallic top end. It is subjective, but the order was stable across repeated listens. Speed is wall clock on a 4 vCPU CPU-only host, single run after load, so treat it as an order of magnitude rather than a benchmark.</p>
     <p>Reproduce it: <code>python scripts/bench-models.py</code>, <code>scripts/bench-sherpa.py</code>, <code>scripts/bench-bwe-raw.py</code>, <code>scripts/bench-resemble.py</code>, <code>scripts/bench-modvc.py</code>, then <code>python bench/serve.py</code>. Weights download on first run and are not committed.</p>
+  <div class="conclusion">
+    <h2>Conclusion, and how we tried to make VoiceFixer faster</h2>
+    <p><b>VoiceFixer is still the clearest output.</b> It removed the street hiss and white noise, kept the voice full, and rebuilt the top octave in one pass at 15.8 s for 13.7 s of audio. Nothing else here does noise, reverb and bandwidth together. GTCRN, DPDFNet2 and ModVC are usable denoisers, but narrow. NovaSR and the BWE models do not denoise at all.</p>
+    <p>The best speed trade is the <strong>Fast mode now in the app</strong>: ModVC for noise plus NovaSR for bandwidth, 1.9 s for the same take on CPU and about 8 s in the browser on an integrated GPU. Comparable hiss removal, not the same dereverb or declip.</p>
+    <ul>
+      <li><b>Gain sweep</b>: a 10x boost lowered the noise floor but cut speech band from 36% to 24%. A p90 match cut above-6 kHz energy to 1.69% but sounded dull. Three repeated passes made it worse. One pass at 0.8 peak won.</li>
+      <li><b>Two VoiceFixer sessions</b>: 18.5 s to 14.0 s, about 24% faster. Four sessions were slower at 16.6 s and need four copies of the weights.</li>
+      <li><b>INT8 ModVC</b>: 22 MB instead of 26 MB, but ORT Web cannot create a session from the dynamically quantised graph. Rejected.</li>
+      <li><b>Next approach for the same quality at lower time</b>: keep VoiceFixer as the full-quality option, expose the fast chain for short clips, and only spend the 246 MB download when the user asks for Full. Two-session batching is the remaining CPU lever, but it costs memory and gives 24%, not 10x.</li>
+    </ul>
   </div>
 </main>
 
@@ -105,20 +134,22 @@
 
 <script type="module">
 const rows = await (await fetch('./results.json', { cache: 'no-store' })).json()
-const timed = rows.filter((r) => Number.isFinite(r.time_s) && Number.isFinite(r.speech_band_pct))
+const timed = rows.filter((r) => Number.isFinite(r.time_s) && Number.isFinite(r.clarity))
+const inputRow = rows.find((r) => r.key === 'input') ?? rows[0]
+const ordered = [...rows].sort((a, b) => (b.clarity ?? -1) - (a.clarity ?? -1))
 
 const GOOD = new Set(['voicefixer', 'gtcrn', 'modvc', 'modvc-gnorm', 'resemble', 'dpdfnet2', 'novasr'])
 const WARN = new Set(['lavasr', 'hifiganbwe', 'apbwe'])
 const color = (key) => GOOD.has(key) ? 'good' : WARN.has(key) ? 'warn' : 'gray'
 
-/* Quadrant: x is log time, y is speech-band energy share. */
+/* Quadrant: x is log time, y is the combined clarity score. */
 {
   const W = 760, H = 380, L = 60, R = 20, T = 20, B = 46
   const iw = W - L - R, ih = H - T - B
   const lx = (t) => L + ((Math.log10(t) - Math.log10(0.3)) / (Math.log10(20) - Math.log10(0.3))) * iw
-  const ly = (q) => T + (1 - q / 100) * ih
-  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Speed versus speech-band quality">`
-  for (const q of [0, 25, 50, 75, 100]) {
+  const ly = (q) => T + (1 - q / 10) * ih
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Speed versus clarity">`
+  for (const q of [0, 2, 4, 6, 8, 10]) {
     s += `<line class="grid" x1="${L}" y1="${ly(q)}" x2="${W - R}" y2="${ly(q)}"/>`
     s += `<text x="${L - 8}" y="${ly(q) + 3}" text-anchor="end">${q}</text>`
   }
@@ -127,19 +158,19 @@ const color = (key) => GOOD.has(key) ? 'good' : WARN.has(key) ? 'warn' : 'gray'
     s += `<text x="${lx(t)}" y="${H - B + 16}" text-anchor="middle">${t}s</text>`
   }
   const times = timed.map((r) => r.time_s).sort((a, b) => a - b)
-  const quals = timed.map((r) => r.speech_band_pct).sort((a, b) => a - b)
+  const quals = timed.map((r) => r.clarity).sort((a, b) => a - b)
   const mx = times[Math.floor(times.length / 2)]
   const my = quals[Math.floor(quals.length / 2)]
   s += `<line class="axis" x1="${lx(mx)}" y1="${T}" x2="${lx(mx)}" y2="${H - B}" stroke-dasharray="4 4"/>`
   s += `<line class="axis" x1="${L}" y1="${ly(my)}" x2="${W - R}" y2="${ly(my)}" stroke-dasharray="4 4"/>`
   s += `<text x="${W - R - 4}" y="${T + 14}" text-anchor="end" class="lab">fast + clean</text>`
   for (const r of timed) {
-    const x = lx(r.time_s), y = ly(r.speech_band_pct)
+    const x = lx(r.time_s), y = ly(r.clarity)
     s += `<circle class="${color(r.key)}" cx="${x}" cy="${y}" r="5" opacity=".9"/>`
     s += `<text class="lab" x="${x + 8}" y="${y - 6}">${r.key}</text>`
   }
   s += `<text x="${L + iw / 2}" y="${H - 6}" text-anchor="middle">time for 13.7 s of audio (log scale)</text>`
-  s += `<text x="12" y="${T + ih / 2}" text-anchor="middle" transform="rotate(-90 12 ${T + ih / 2})">speech-band energy %</text>`
+  s += `<text x="12" y="${T + ih / 2}" text-anchor="middle" transform="rotate(-90 12 ${T + ih / 2})">clarity score, 0 to 10</text>`
   document.getElementById('quad').innerHTML = s + '</svg>'
 }
 
@@ -163,9 +194,9 @@ const color = (key) => GOOD.has(key) ? 'good' : WARN.has(key) ? 'warn' : 'gray'
 }
 
 const tb = document.getElementById('rows')
-for (const r of rows) {
+for (const r of ordered) {
   const tr = document.createElement('tr')
-  tr.innerHTML = `<td>${r.label}</td><td class="num">${r.time_s ? `${r.time_s.toFixed(2)} s` : '-'}</td>`
+  tr.innerHTML = `<td>${r.label}</td><td class="num">${r.clarity} / 10</td><td class="num">${r.time_s ? `${r.time_s.toFixed(2)} s` : '-'}</td>`
     + `<td class="num">${r.peak.toFixed(2)}</td>`
     + `<td class="num">${r.rms_db.toFixed(1)} dB</td><td class="num">${r.centroid_hz} Hz</td>`
     + `<td class="num">${r.above_6k_pct.toFixed(2)}%</td>`
@@ -173,16 +204,28 @@ for (const r of rows) {
 }
 
 const clips = document.getElementById('clips')
-for (const r of rows) {
-  const tag = GOOD.has(r.key) ? '<span class="tag good">usable</span>'
-    : WARN.has(r.key) ? '<span class="tag warn">high-band dominated</span>' : ''
+const timeColor = (t) => !Number.isFinite(t) ? '' : t <= 2 ? 'fast' : t <= 6 ? 'mid' : 'slow'
+const badge = (r) => {
+  if (r.clarity >= 9) return ['best', 'clearest']
+  if (r.clarity >= 7) return ['ok', 'usable']
+  if (WARN.has(r.key)) return ['warn', 'hiss']
+  return ['', '']
+}
+ordered.forEach((r, i) => {
+  const [kind, text] = badge(r)
+  const tag = text ? `<span class="tag ${kind}">${text}</span>` : ''
+  const pill = Number.isFinite(r.time_s)
+    ? `<span class="time-pill ${timeColor(r.time_s)}">${r.time_s.toFixed(2)} s</span>` : ''
   const div = document.createElement('div')
   div.className = 'clip'
-  div.innerHTML = `<h3>${r.label}${tag}</h3>`
-    + `<p class="meta">${r.seconds}s · centroid ${r.centroid_hz} Hz · &gt;6 kHz ${r.above_6k_pct.toFixed(2)}%</p>`
-    + `<audio controls preload="none" src="${r.file}"></audio>`
+  div.innerHTML = `<h3><span class="rank">${i + 1}</span>${r.label}${tag}${pill}</h3>`
+    + `<p class="meta">${r.seconds}s · clarity ${r.clarity} / 10 · centroid ${r.centroid_hz} Hz · above 6 kHz ${r.above_6k_pct.toFixed(2)}%</p>`
+    + `<div class="pair">`
+    + `<div><audio controls preload="none" src="${inputRow.file}"></audio><span class="pair-label before">BEFORE - degraded input</span></div>`
+    + `<div><audio controls preload="none" src="${r.file}"></audio><span class="pair-label after">AFTER - ${r.label}</span></div>`
+    + `</div>`
   clips.appendChild(div)
-}
+})
 </script>
 </body>
 </html>

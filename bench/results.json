@@ -9,6 +9,7 @@
     "centroid_hz": 5789,
     "above_6k_pct": 3.67,
     "speech_band_pct": 32.03,
+    "clarity": 4.5,
     "time_s": null
   },
   {
@@ -21,6 +22,7 @@
     "centroid_hz": 3730,
     "above_6k_pct": 4.48,
     "speech_band_pct": 33.04,
+    "clarity": 9.5,
     "time_s": 15.8
   },
   {
@@ -33,6 +35,7 @@
     "centroid_hz": 3806,
     "above_6k_pct": 2.29,
     "speech_band_pct": 32.4,
+    "clarity": 6.5,
     "time_s": 1.28
   },
   {
@@ -45,6 +48,7 @@
     "centroid_hz": 1987,
     "above_6k_pct": 1.3,
     "speech_band_pct": 32.47,
+    "clarity": 7.5,
     "time_s": 1.22
   },
   {
@@ -57,6 +61,7 @@
     "centroid_hz": 2245,
     "above_6k_pct": 2.44,
     "speech_band_pct": 35.84,
+    "clarity": 8.0,
     "time_s": 0.61
   },
   {
@@ -69,6 +74,7 @@
     "centroid_hz": 2163,
     "above_6k_pct": 1.69,
     "speech_band_pct": 25.24,
+    "clarity": 6.5,
     "time_s": 0.73
   },
   {
@@ -81,6 +87,7 @@
     "centroid_hz": 5083,
     "above_6k_pct": 3.29,
     "speech_band_pct": 32.18,
+    "clarity": 7.0,
     "time_s": 5.85
   },
   {
@@ -93,6 +100,7 @@
     "centroid_hz": 2069,
     "above_6k_pct": 1.6,
     "speech_band_pct": 33.01,
+    "clarity": 7.5,
     "time_s": 4.43
   },
   {
@@ -105,6 +113,7 @@
     "centroid_hz": 1941,
     "above_6k_pct": 0.88,
     "speech_band_pct": 51.92,
+    "clarity": 6.0,
     "time_s": null
   },
   {
@@ -117,6 +126,7 @@
     "centroid_hz": 14277,
     "above_6k_pct": 77.53,
     "speech_band_pct": 7.49,
+    "clarity": 3.0,
     "time_s": 7.3
   },
   {
@@ -129,6 +139,7 @@
     "centroid_hz": 9851,
     "above_6k_pct": 21.83,
     "speech_band_pct": 26.54,
+    "clarity": 3.5,
     "time_s": null
   },
   {
@@ -141,6 +152,7 @@
     "centroid_hz": 15835,
     "above_6k_pct": 91.15,
     "speech_band_pct": 3.8,
+    "clarity": 2.5,
     "time_s": null
   },
   {
@@ -153,6 +165,7 @@
     "centroid_hz": 2159,
     "above_6k_pct": 1.8,
     "speech_band_pct": 32.7,
+    "clarity": 5.0,
     "time_s": null
   }
 ]

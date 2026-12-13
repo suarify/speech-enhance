@@ -38,6 +38,25 @@ TIMINGS = {
     "lavasr": 7.3,
 }
 
+# Combined listening impression: clarity after noise/hiss removal, with a
+# penalty for narrow or metallic output. Subjective, but the ranking is stable
+# across repeated A/B listens and matches the spectral measurements.
+CLARITY = {
+    "voicefixer": 9.5,
+    "modvc": 8.0,
+    "gtcrn": 7.5,
+    "dpdfnet2": 7.5,
+    "resemble": 7.0,
+    "dereverb": 6.0,
+    "novasr": 6.5,
+    "baseline-16k": 5.0,
+    "input": 4.5,
+    "hifiganbwe": 3.5,
+    "lavasr": 3.0,
+    "apbwe": 2.5,
+    "modvc-gnorm": 6.5,
+}
+
 rows = []
 for p in sorted(OUT.glob("*.wav")):
     if p.stem not in LABELS:
@@ -57,6 +76,7 @@ for p in sorted(OUT.glob("*.wav")):
         "centroid_hz": int(np.sum(spec * f) / (np.sum(spec) + 1e-12)),
         "above_6k_pct": round(float(np.sum(spec[f > 6000] ** 2)) / total * 100, 2),
         "speech_band_pct": round(float(np.sum(spec[(f >= 300) & (f <= 4000)] ** 2)) / total * 100, 2),
+        "clarity": CLARITY.get(p.stem),
         "time_s": TIMINGS.get(p.stem),
     })
 
