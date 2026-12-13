@@ -69,8 +69,8 @@ export async function prepareFast(opts = {}) {
       backend,
       modvc,
       nova,
-      modvcInput: modvc.getInputs()[0].name,
-      novaInput: nova.getInputs()[0].name,
+      modvcInput: modvc.inputNames?.[0] ?? 'stft_in',
+      novaInput: nova.inputNames?.[0] ?? 'audio_16k',
     }
     opts.onPhase?.(`Fast engine ready (${backend})`)
     return info
