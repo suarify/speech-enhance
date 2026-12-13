@@ -33,6 +33,40 @@ ENGINE: EnhanceEngine | None = None
 STATIC_DIRS = ("client", "src", "samples", "LICENSE", "checkpoints")
 API_ONLY = False
 
+# Public demo routes are only for the Kapas pages, rate limited per IP, one
+# heavy job at a time. This is abuse control, not authentication.
+ALLOWED_ORIGINS = (
+    "https://suarify-kapas-tts.static.hf.space",
+    "https://suarify.github.io",
+    "http://127.0.0.1:8160",
+    "http://localhost:8160",
+    "http://127.0.0.1:8161",
+    "http://localhost:8161",
+)
+RATE_WINDOW = 3600.0
+RATE_LIMIT = 20
+RATE: dict[str, list[float]] = {}
+HEAVY_LOCK = __import__("threading").Lock()
+
+
+def origin_allowed(headers) -> bool:
+    origin = headers.get("Origin") or ""
+    if origin in ALLOWED_ORIGINS:
+        return True
+    ref = headers.get("Referer") or ""
+    return any(ref.startswith(o + "/") for o in ALLOWED_ORIGINS)
+
+
+def rate_ok(ip: str) -> bool:
+    now = time.time()
+    hits = [t for t in RATE.get(ip, []) if now - t < RATE_WINDOW]
+    if len(hits) >= RATE_LIMIT:
+        RATE[ip] = hits
+        return False
+    hits.append(now)
+    RATE[ip] = hits
+    return True
+
 # Cloud mode is gated by a password. Override both in the environment.
 CLOUD_PASSWORD = os.environ.get("SPEECHENHANCE_CLOUD_PASSWORD", "suarifybest")
 TOKEN_SECRET = os.environ.get("SPEECHENHANCE_TOKEN_SECRET", secrets.token_hex(32))
@@ -171,13 +205,15 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > 40 * 1024 * 1024:
                 return self._send(400, b"invalid Content-Length", "text/plain")
             raw = self.rfile.read(length)
+            if not HEAVY_LOCK.acquire(blocking=False):
+                return self._send(429, b"busy, try again", "text/plain")
             try:
                 x, sr = sf.read(io.BytesIO(raw), dtype="float32")
                 x = np.asarray(x, dtype=np.float32)
                 if x.ndim > 1:
                     x = x[:, 0]
-                if len(x) / sr > 90:
-                    return self._send(413, b"clip longer than 90 seconds", "text/plain")
+                if len(x) / sr > 60:
+                    return self._send(413, b"clip longer than 60 seconds", "text/plain")
                 engine = get_engine()
                 y = engine.enhance(x, sr)
                 buf = io.BytesIO()
@@ -186,19 +222,33 @@ class Handler(BaseHTTPRequestHandler):
                            {"X-Model": "voicefixer", "X-Sample-Rate": str(RATE)})
             except Exception as exc:
                 self._send(500, str(exc).encode(), "text/plain")
+            finally:
+                HEAVY_LOCK.release()
             return
+
+        if self.path in ("/api/denoise", "/api/restore"):
+            if not origin_allowed(self.headers):
+                if length > 0:
+                    self.rfile.read(length)
+                return self._send(403, b"origin not allowed", "text/plain")
+            if not rate_ok(self.client_address[0]):
+                if length > 0:
+                    self.rfile.read(length)
+                return self._send(429, b"rate limited, try later", "text/plain")
 
         if self.path == "/api/denoise":
             if length <= 0 or length > 40 * 1024 * 1024:
                 return self._send(400, b"invalid Content-Length", "text/plain")
             raw = self.rfile.read(length)
+            if not HEAVY_LOCK.acquire(blocking=False):
+                return self._send(429, b"busy, try again", "text/plain")
             try:
                 x, sr = sf.read(io.BytesIO(raw), dtype="float32")
                 x = np.asarray(x, dtype=np.float32)
                 if x.ndim > 1:
                     x = x[:, 0]
-                if len(x) / sr > 90:
-                    return self._send(413, b"clip longer than 90 seconds", "text/plain")
+                if len(x) / sr > 60:
+                    return self._send(413, b"clip longer than 60 seconds", "text/plain")
                 out_audio = get_denoiser()(np.ascontiguousarray(x), int(sr))
                 y = np.asarray(out_audio.samples, dtype=np.float32)
                 buf = io.BytesIO()
