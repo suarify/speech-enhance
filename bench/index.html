@@ -123,6 +123,9 @@
     <button class="fitbtn" data-bw="10" aria-pressed="false">10 Mbps</button>
     <button class="fitbtn" data-bw="25" aria-pressed="true">25 Mbps</button>
     <button class="fitbtn" data-bw="100" aria-pressed="false">100 Mbps</button>
+    <span class="ctl-label">Visit</span>
+    <button class="fitbtn" data-cache="0" aria-pressed="true">First</button>
+    <button class="fitbtn" data-cache="1" aria-pressed="false">Cached</button>
   </div>
   <div class="chart" id="fit"></div>
 
@@ -243,12 +246,12 @@ for (const r of ordered) {
 {
   const fitRows = rows.filter((r) => Number.isFinite(r.size_mb) && Number.isFinite(r.time_s))
   const rtfOf = (r) => r.time_s / 13.7
-  const render = (D, bw) => {
+  const render = (D, bw, cached) => {
     const data = fitRows.map((r) => {
       const rtf = rtfOf(r)
       const init = Number.isFinite(r.load_s) ? r.load_s : 0.2
       const lag = Number.isFinite(r.lookahead_s) ? r.lookahead_s : 1.0
-      const dl = (8 * r.size_mb) / bw
+      const dl = cached ? 0 : (8 * r.size_mb) / bw
       const total = dl + init + rtf * D
       const eff = D / total
       const fileScore = Math.min(100, (eff / 10) * 100)
@@ -276,14 +279,17 @@ for (const r of ordered) {
   }
   let dur = 30
   let bw = 25
-  render(dur, bw)
+  let cached = false
+  render(dur, bw, cached)
   for (const b of document.querySelectorAll('.fitbtn')) {
     b.addEventListener('click', () => {
-      const group = b.dataset.d ? '.fitbtn[data-d]' : '.fitbtn[data-bw]'
+      const group = b.dataset.d ? '.fitbtn[data-d]'
+        : b.dataset.bw ? '.fitbtn[data-bw]' : '.fitbtn[data-cache]'
       for (const o of document.querySelectorAll(group)) o.setAttribute('aria-pressed', String(o === b))
       if (b.dataset.d) dur = Number(b.dataset.d)
-      else bw = Number(b.dataset.bw)
-      render(dur, bw)
+      else if (b.dataset.bw) bw = Number(b.dataset.bw)
+      else cached = b.dataset.cache === '1'
+      render(dur, bw, cached)
     })
   }
 }
