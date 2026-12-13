@@ -512,6 +512,18 @@ if (preflight.adapter) {
   } catch { /* already logged */ }
 }
 if (preflight.gpuApi && !preflight.adapter) log('webgpu: navigator.gpu exists but no adapter (blocklisted, headless, or no GPU)')
+
+// Static hosts (for example a Hugging Face Space) have no enhance API, so do
+// not offer a cloud toggle that could never work.
+let apiAvailable = false
+try {
+  const probe = await fetch('/api/health', { cache: 'no-store' })
+  apiAvailable = probe.ok
+} catch { apiAvailable = false }
+if (!apiAvailable) {
+  $('cloudToggle').hidden = true
+  log('no /api/health here, cloud toggle hidden')
+}
 if (!preflight.simd) log('wasm: no SIMD support, ORT 1.23.2 cannot run on this CPU')
 
 function diagFail(reason, detail) {

@@ -54,10 +54,23 @@ INDEX = """<!doctype html>
 </head>
 <body>
 <p>Opening <a href="./client/index.html">SpeechEnhance</a>...</p>
-<p><a href="./bench/">Model benchmark</a></p>
+<p><a href="./bench/index.html">Model benchmark</a></p>
 </body>
 </html>
 """
+
+
+def _jump(target: str, label: str) -> str:
+    """Static Spaces redirect directory URLs to the Hub, so offer file links."""
+    return (
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        f"<title>{label}</title><link rel=\"canonical\" href=\"./{target}\">"
+        f"<meta http-equiv=\"refresh\" content=\"0; url=./{target}\">"
+        "</head><body>"
+        f"<p>Opening <a href=\"./{target}\">{label}</a>...</p>"
+        "</body></html>"
+    )
 
 
 def main() -> None:
@@ -76,6 +89,10 @@ def main() -> None:
     shutil.copytree(DIST, SPACE)
     (SPACE / "index.html").write_text(INDEX, encoding="utf-8")
     (SPACE / "README.md").write_text(README, encoding="utf-8")
+    # Directory URLs are redirected to the Hub on static Spaces, so provide
+    # stable file-based entry points.
+    (SPACE / "app.html").write_text(_jump("client/index.html", "SpeechEnhance"), encoding="utf-8")
+    (SPACE / "bench.html").write_text(_jump("bench/index.html", "SpeechEnhance bench"), encoding="utf-8")
 
     api = HfApi(token=token)
     api.create_repo(repo_id=REPO, repo_type="space", space_sdk="static", exist_ok=True)
@@ -86,8 +103,9 @@ def main() -> None:
         commit_message="Deploy SpeechEnhance app and model bench",
     )
     print(f"published https://huggingface.co/spaces/{REPO}")
-    print(f"app   https://{REPO.split('/')[0].lower()}-{REPO.split('/')[1].lower()}.static.hf.space/client/index.html")
-    print(f"bench https://{REPO.split('/')[0].lower()}-{REPO.split('/')[1].lower()}.static.hf.space/bench/")
+    base = f"https://{REPO.split('/')[0].lower()}-{REPO.split('/')[1].lower()}.static.hf.space"
+    print(f"app   {base}/client/index.html")
+    print(f"bench {base}/bench/index.html")
 
 
 if __name__ == "__main__":
