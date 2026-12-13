@@ -246,13 +246,15 @@ for (const r of ordered) {
   const render = (D, bw) => {
     const data = fitRows.map((r) => {
       const rtf = rtfOf(r)
+      const init = Number.isFinite(r.load_s) ? r.load_s : 0.2
+      const lag = Number.isFinite(r.lookahead_s) ? r.lookahead_s : 1.0
       const dl = (8 * r.size_mb) / bw
-      const total = dl + r.load_s + rtf * D
+      const total = dl + init + rtf * D
       const eff = D / total
       const fileScore = Math.min(100, (eff / 10) * 100)
-      const liveFactor = Math.min(1, 0.5 / Math.max(r.lookahead_s, 0.001))
+      const liveFactor = Math.min(1, 0.5 / Math.max(lag, 0.001))
         * Math.min(1, 1 / Math.max(rtf, 0.01))
-      return { r, rtf, dl, total, eff, fileScore, liveScore: liveFactor * 100 }
+      return { r, rtf, lag, init, dl, total, eff, fileScore, liveScore: liveFactor * 100 }
     }).sort((a, b) => b.fileScore - a.fileScore)
 
     let h = '<table class="fit-table"><thead><tr>'
@@ -264,8 +266,8 @@ for (const r of ordered) {
         : d.liveScore >= 25 ? '<span class="tag warn">too slow</span>'
         : '<span class="tag warn">offline only</span>'
       h += `<tr><td>${d.r.key}</td><td class="num">${d.r.size_mb.toFixed(1)} MB</td>`
-        + `<td class="num">${d.dl.toFixed(1)} s</td><td class="num">${d.r.load_s.toFixed(2)} s</td>`
-        + `<td class="num">${d.rtf.toFixed(2)}</td><td class="num">${d.r.lookahead_s} s</td>`
+        + `<td class="num">${d.dl.toFixed(1)} s</td><td class="num">${d.init.toFixed(2)} s</td>`
+        + `<td class="num">${d.rtf.toFixed(2)}</td><td class="num">${d.lag} s</td>`
         + `<td class="num"><b>${d.total.toFixed(1)} s</b></td><td class="num">${d.eff.toFixed(1)}x</td>`
         + `<td><div class="scorebar"><i style="width:${Math.round(d.fileScore)}%"></i></div>${Math.round(d.fileScore)}</td>`
         + `<td class="num">${Math.round(d.liveScore)} ${live}</td></tr>`
