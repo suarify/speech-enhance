@@ -5,11 +5,11 @@ git pull --ff-only
 node scripts/build-static.mjs --with-weights
 
 # Restart the cloud API so it never runs stale Python after a deploy.
-if ss -tlnp | grep -q ':8199'; then
-  pid=$(ss -tlnp | grep ':8199' | sed -E 's/.*pid=([0-9]+).*/\1/' | head -1)
-  kill "$pid" 2>/dev/null || true
-  sleep 1
-fi
+pkill -f 'server/py/server.py' 2>/dev/null || true
+sleep 1
+# Make sure the port is free even if the old process ignored SIGTERM.
+fuser -k 8199/tcp 2>/dev/null || true
+sleep 1
 setsid nohup .venv/bin/python server/py/server.py 8199 --api-only \
   > /var/log/speechenhance-api.log 2>&1 < /dev/null &
 sleep 2

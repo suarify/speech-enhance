@@ -167,6 +167,27 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return self._send(200, json.dumps({"token": issue_token()}).encode(), "application/json")
 
+        if self.path == "/api/restore":
+            if length <= 0 or length > 40 * 1024 * 1024:
+                return self._send(400, b"invalid Content-Length", "text/plain")
+            raw = self.rfile.read(length)
+            try:
+                x, sr = sf.read(io.BytesIO(raw), dtype="float32")
+                x = np.asarray(x, dtype=np.float32)
+                if x.ndim > 1:
+                    x = x[:, 0]
+                if len(x) / sr > 90:
+                    return self._send(413, b"clip longer than 90 seconds", "text/plain")
+                engine = get_engine()
+                y = engine.enhance(x, sr)
+                buf = io.BytesIO()
+                sf.write(buf, y, RATE, format="WAV", subtype="PCM_16")
+                self._send(200, buf.getvalue(), "audio/wav",
+                           {"X-Model": "voicefixer", "X-Sample-Rate": str(RATE)})
+            except Exception as exc:
+                self._send(500, str(exc).encode(), "text/plain")
+            return
+
         if self.path == "/api/denoise":
             if length <= 0 or length > 40 * 1024 * 1024:
                 return self._send(400, b"invalid Content-Length", "text/plain")
