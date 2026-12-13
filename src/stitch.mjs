@@ -30,8 +30,8 @@ function limit(x) {
 }
 
 export function createStitcher(opts) {
-  const F = Math.round((opts.fade ?? 0.2) * RATE)      // crossfade length
-  const M = Math.round((opts.margin ?? 0.1) * RATE)    // unused head/tail
+  const F = Math.round((opts.fade ?? 0.05) * RATE)     // crossfade length
+  const M = Math.round((opts.margin ?? 0.03) * RATE)   // unused head/tail
   const T = Math.round((opts.search ?? 0.5) * RATE)    // seam search span
   const FRAME = Math.round(0.02 * RATE)                // energy frame
 

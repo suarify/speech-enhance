@@ -35,7 +35,9 @@ export async function testStreamFilterStreams() {
   const { produced, fed, firstOutputAfter } = await drive(12)
   assert.ok(firstOutputAfter !== null, 'emits output for a 12 s stream')
   assert.ok(firstOutputAfter >= 3, `first output needs a full window, got ${firstOutputAfter}s`)
-  assert.ok(firstOutputAfter < 6, `first output should arrive by ~4 s, got ${firstOutputAfter}s`)
+  // Hop is 2.89 s with the tighter fade/margin, so the first output lands at
+  // about 6 s. Steady-state latency is checked separately.
+  assert.ok(firstOutputAfter < 6.6, `first output should arrive by ~6 s, got ${firstOutputAfter}s`)
   // Lookahead costs ~3 s of samples; never emit more than was fed.
   assert.ok(produced <= fed, `output ${produced} > input ${fed}`)
   assert.ok(produced > fed - 2 * RATE, `output ${produced} lost too much of ${fed}`)
