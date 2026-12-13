@@ -1217,6 +1217,8 @@ $('fileCancel').onclick = () => {
   if (busy) return
   clearFileChip()
   $('players').classList.add('hidden')
+  $('progress').classList.remove('done')
+  setBar(0)
   $('genTime').textContent = ''
   $('vizPhase').textContent = 'Ready'
   $('vizDetail').textContent = 'Choose a file or drop it in the box.'
