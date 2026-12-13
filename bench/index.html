@@ -9,11 +9,12 @@
   * { box-sizing:border-box; }
   body { margin:0; background:#fff; color:var(--ink); font:15px/1.55 "Inter",-apple-system,"Segoe UI",Arial,sans-serif; }
   header { padding:22px clamp(16px,5vw,56px); border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
-  .brand { display:flex; flex-direction:column; gap:7px; min-width:230px; }
+  .brand { display:flex; flex-direction:column; gap:7px; min-width:230px; color:inherit; text-decoration:none; }
   .mark { font-weight:700; letter-spacing:-.04em; font-size:22px; line-height:1; }
   .mark span { font-weight:400; color:var(--mute); }
   .rule { height:1px; background:var(--ink); }
   .sub { font-size:10px; font-weight:700; letter-spacing:.24em; text-transform:uppercase; color:var(--mute); }
+  .navnote { font-size:12px; color:var(--mute); align-self:center; }
   nav a { color:var(--ink); font-size:13px; margin-left:18px; }
   main { max-width:960px; margin:0 auto; padding:clamp(24px,5vw,52px) clamp(16px,5vw,56px) 60px; }
   h1 { font-size:clamp(28px,5vw,44px); letter-spacing:-.05em; line-height:1; margin:0 0 10px; }
@@ -83,12 +84,12 @@
 </head>
 <body>
 <header>
-  <div class="brand">
+  <a class="brand" href="/" aria-label="SpeechEnhance home">
     <div class="mark">Speech<span>Enhance</span></div>
     <div class="rule"></div>
     <div class="sub">bench</div>
-  </div>
-  <nav><a href="/">Main app</a><a href="https://speech-enhance.suarify.my">Live site</a></nav>
+  </a>
+  <div class="navnote">Model comparison</div>
 </header>
 
 <main>

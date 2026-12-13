@@ -362,6 +362,12 @@ function setBar(pct, seconds) {
 function stopEstimate() {
   if (estTimer) clearInterval(estTimer)
   estTimer = null
+  setWarm(false)
+}
+
+function setWarm(on) {
+  const el = $('warmSpin')
+  if (el) el.hidden = !on
 }
 function startEstimate(label, from, to, seconds) {
   stopEstimate()
@@ -391,14 +397,17 @@ function planFor(label) {
 }
 function startSliding(label) {
   stopEstimate()
+  setWarm(true)
   $('track').classList.remove('loading', 'busy')
   $('track').classList.add('loading') // indeterminate slide, we cannot see inside ORT
   const start = performance.now()
   estTimer = setInterval(() => {
     const s = Math.floor((performance.now() - start) / 1000)
     const mins = s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`
-    $('vizDetail').textContent =
-      `${label} - ${mins} elapsed. First inference on a slower CPU can take minutes; later runs are fast.`
+    const friendly = label.startsWith('Warming up')
+      ? 'Getting the engine ready. The first run takes a moment on slower devices, later runs are much faster.'
+      : `${label}. Still working, this can take a moment on slower devices.`
+    $('vizDetail').textContent = `${friendly} ${mins} elapsed.`
   }, 250)
 }
 
@@ -546,6 +555,8 @@ function enableButtons() {
   $('pick').disabled = !canUse
   $('sample').disabled = !canUse
   $('start').disabled = !canUse
+  const cancel = $('fileCancel')
+  if (cancel) cancel.disabled = busy
   const zone = $('dropZone')
   if (zone) zone.classList.toggle('disabled', !canUse)
 }
@@ -1051,6 +1062,7 @@ function serveCached(key, x, label, filename) {
   $('vizPhase').textContent = 'Done'
   setBar(100)
   $('vizDetail').textContent = `${label} · ${(x.length / RATE).toFixed(2)} s · 48 kHz mono · cached (instant)`
+  $('genTime').textContent = 'Generated instantly, this take was already processed.'
   log(`cache hit, skipped inference`)
 }
 
@@ -1066,6 +1078,7 @@ async function runFast(x) {
 async function enhanceBuffer(x, label, filename) {
   if (!x.length) throw new Error('Nothing to enhance, the input was empty.')
   if (peakOf(x) < 1e-3) throw new Error('That input is silent, so there is nothing to restore.')
+  const startedAt = performance.now()
 
   const key = `${procMode}:${engine}:${forcedBackend ?? getActiveBackend() ?? backend}:${hashSamples(x)}`
   if (resultCache.has(key)) { serveCached(key, x, label, filename); return }
@@ -1111,6 +1124,8 @@ async function enhanceBuffer(x, label, filename) {
   $('vizPhase').textContent = 'Done'
   setBar(100)
   $('vizDetail').textContent = `${label} · ${(y.length / RATE).toFixed(2)} s · 48 kHz mono · ${via}`
+  const took = (performance.now() - startedAt) / 1000
+  $('genTime').textContent = `Generation time: ${took.toFixed(1)} s for ${(x.length / RATE).toFixed(1)} s of audio (${(x.length / RATE / Math.max(took, 0.01)).toFixed(1)}x realtime).`
 }
 
 /* ---------------------------------------------------------------- file mode --- */
@@ -1145,6 +1160,7 @@ async function runFile(bytes, label) {
   busy = true
   $('players').classList.add('hidden')
   $('progress').classList.remove('done')
+  $('genTime').textContent = ''
   enableButtons()
   try {
     log(`file: ${label} (${(bytes.byteLength / 1024).toFixed(0)} kB)`)
@@ -1179,9 +1195,33 @@ async function acceptFile(f) {
     $('fileError').textContent = 'That is not an audio file. Use WAV, MP3, M4A, FLAC or OGG.'
     return
   }
+  showFileChip(f.name)
   await runFile(await f.arrayBuffer(), f.name)
 }
 function resetZone() { zone.classList.remove('hover') }
+
+function showFileChip(name) {
+  $('fileChipName').textContent = name
+  $('fileChip').classList.remove('hidden')
+  $('dropZone').classList.add('hidden')
+  $('sample').classList.add('hidden')
+}
+function clearFileChip() {
+  $('fileChip').classList.add('hidden')
+  $('dropZone').classList.remove('hidden')
+  $('sample').classList.remove('hidden')
+  $('file').value = ''
+  $('fileError').textContent = ''
+}
+$('fileCancel').onclick = () => {
+  if (busy) return
+  clearFileChip()
+  $('players').classList.add('hidden')
+  $('genTime').textContent = ''
+  $('vizPhase').textContent = 'Ready'
+  $('vizDetail').textContent = 'Choose a file or drop it in the box.'
+  enableButtons()
+}
 
 $('pick').onclick = (e) => { e.stopPropagation(); if (canAccept()) $('file').click() }
 zone.onclick = () => { if (canAccept()) $('file').click() }
@@ -1220,6 +1260,7 @@ $('sample').onclick = async () => {
   $('vizPhase').textContent = 'Loading sample'
   try {
     const bytes = await fetchAsset('./assets/demo-before.wav')
+    showFileChip('Sample voice note')
     await runFile(bytes.slice(0), 'Sample voice note')
   } catch (err) {
     $('vizDetail').textContent = err.message
