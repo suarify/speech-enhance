@@ -14,12 +14,26 @@ LABELS = {
     "voicefixer": "VoiceFixer (246 MB)",
     "novasr": "NovaSR 0.2 MB, bandwidth extension",
     "gtcrn": "GTCRN 0.5 MB, denoiser",
+    "modvc": "ModVC 26 MB, denoiser (INT8 22 MB)",
+    "resemble": "Resemble denoise 40 MB, denoiser",
     "dpdfnet2": "DPDFNet2 48k HR, 10 MB denoiser",
     "dereverb": "MixDirective dereverb, 6 MB",
     "lavasr": "LavaSR 52 MB, bandwidth extension",
     "hifiganbwe": "HiFiGAN-BWE 4 MB, bandwidth extension",
     "apbwe": "AP-BWE 114 MB, bandwidth extension",
     "baseline-16k": "Baseline: 16 kHz round trip",
+}
+
+# Wall-clock seconds for the 13.7 s take, measured on the 4 vCPU CPU-only host.
+# Only models we actually timed appear here; the rest render as a dash.
+TIMINGS = {
+    "voicefixer": 15.8,
+    "novasr": 1.28,
+    "gtcrn": 1.22,
+    "modvc": 0.45,
+    "resemble": 5.85,
+    "dpdfnet2": 4.43,
+    "lavasr": 7.3,
 }
 
 rows = []
@@ -38,6 +52,7 @@ for p in sorted(OUT.glob("*.wav")):
         "rms_db": round(20 * np.log10(float(np.sqrt(np.mean(x ** 2))) + 1e-9), 1),
         "centroid_hz": int(np.sum(spec * f) / (np.sum(spec) + 1e-12)),
         "above_6k_pct": round(float(np.sum(spec[f > 6000] ** 2)) / total * 100, 2),
+        "time_s": TIMINGS.get(p.stem),
     })
 
 order = list(LABELS)

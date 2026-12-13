@@ -48,13 +48,13 @@
   <p class="lede">Same degraded take through every engine we could get running locally. All outputs are loudness matched to the input, so the comparison is fair.</p>
 
   <div class="verdict">
-    <b>Verdict: nothing here replaces VoiceFixer, but two are genuinely useful.</b>
-    <p><strong>GTCRN</strong> (0.5 MB, RTF 0.09) and <strong>DPDFNet2 48k HR</strong> (10 MB, RTF 0.32) are real denoisers and both are 3 to 13 times faster than VoiceFixer. They remove noise cleanly but do not rebuild bandwidth or repair clipping, so speech stays narrow. <strong>NovaSR</strong> (0.2 MB) is the opposite: it extends bandwidth, it does not denoise. VoiceFixer remains the only single model that does noise, reverb and bandwidth together. LavaSR, HiFiGAN-BWE and AP-BWE are bandwidth extension only, and on this noisy take they mostly synthesise high frequency, which reads as hiss.</p>
+    <b>Verdict: no single model replaces VoiceFixer, but ModVC is a serious fast path.</b>
+    <p><strong>ModVC</strong> (26 MB, INT8 22 MB) denoised the take in 0.45 s, about 35 times faster than VoiceFixer, and ships an ONNX graph aimed at WebGPU and WASM. GTCRN (0.5 MB, 1.22 s), DPDFNet2 (10 MB, 4.43 s) and Resemble denoise (40 MB, 5.85 s) are also real denoisers. All four remove noise but do not rebuild bandwidth, so speech stays narrow. <strong>NovaSR</strong> (0.2 MB, 1.28 s) is the opposite: bandwidth extension with no denoising. VoiceFixer remains the only single model doing noise, reverb and bandwidth together. LavaSR, HiFiGAN-BWE and AP-BWE are bandwidth extension only and mostly synthesise high frequency on a noisy take, which reads as hiss.</p>
   </div>
 
   <table>
     <thead>
-      <tr><th>Engine</th><th>Peak</th><th>RMS</th><th>Centroid</th><th>Energy &gt; 6 kHz</th></tr>
+      <tr><th>Engine</th><th>Time (13.7 s)</th><th>Peak</th><th>RMS</th><th>Centroid</th><th>Energy &gt; 6 kHz</th></tr>
     </thead>
     <tbody id="rows"></tbody>
   </table>
@@ -62,14 +62,15 @@
   <div id="clips"></div>
 
   <p class="note">
-    Centroid and above-6 kHz share are measured on the loudness-matched output. A restoration result should keep the centroid in the speech band and the above-6 kHz share low. The degraded input reads 3.7% because of street noise. GTCRN 1.3%, DPDFNet 1.6% and VoiceFixer 4.5% are denoised; VoiceFixer sits higher because it also rebuilds the top octave. LavaSR at 78% and AP-BWE at 91% are dominated by synthesised high frequency, not voice.
+    Centroid and above-6 kHz share are measured on the loudness-matched output. A restoration result should keep the centroid in the speech band and the above-6 kHz share low. The degraded input reads 3.7% because of street noise. GTCRN 1.3%, ModVC 1.5%, DPDFNet 1.6%, Resemble 3.3% and VoiceFixer 4.5% are denoised; VoiceFixer sits higher because it also rebuilds the top octave. LavaSR at 78% and AP-BWE at 91% are dominated by synthesised high frequency, not voice.
   </p>
 
   <h2 style="font-size:20px;letter-spacing:-.03em;margin:30px 0 8px">Takeaways</h2>
   <ul class="note" style="line-height:1.8">
     <li><b>ZipEnhancer</b> (ONNX exports on HF) is not usable as published: both exports fail on a dynamic frame count with a hard-coded attention reshape. The fixed 200 ms export would need manual chunking.</li>
     <li><b>Dereverb-only</b> model works (centroid 1.9 kHz, almost no top end) but alone leaves the take narrow and dull.</li>
-    <li><b>Fastest usable stack</b> would be GTCRN for noise, then NovaSR for bandwidth: 1.7 s total for 13.7 s of audio, versus 15 s for VoiceFixer alone.</li>
+    <li><b>Fastest usable stack</b> is ModVC for noise then NovaSR for bandwidth: 1.7 s total for 13.7 s of audio, versus 15.8 s for VoiceFixer alone. For a 30 s clip that projects to roughly 4 s instead of 35 s. Both are small enough to ship in WASM, with a 22 MB INT8 ModVC build for phones.</li>
+    <li><b>Resemble</b> is the newest denoiser we checked. Its ONNX denoiser works (5.85 s, 40 MB) and sounds clean, but it is slower and larger than ModVC. The separate enhancer stage is much larger and was not used.</li>
     <li>All of these are far smaller than VoiceFixer's 246 MB, which is why they are worth keeping as WASM companions even if none replaces it.</li>
   </ul>
 
@@ -77,11 +78,11 @@
     <b>How this was measured</b>
     <p>Every clip above is attached and playable, so you can judge with your own ears rather than trusting a table. All engines processed the same 13.7 second Malay take (band-limited to 7.5 kHz, 20 dB SNR street noise, light clipping), and every output was loudness matched to the input on p90 frame level before measuring, so no engine is flattered or penalised by gain.</p>
     <p>Centroid and above-6 kHz share come from an FFT over the whole file. Speed is wall clock on a 4 vCPU CPU-only host, single run after load, so treat it as an order of magnitude rather than a benchmark.</p>
-    <p>Reproduce it: <code>python scripts/bench-models.py</code>, <code>scripts/bench-sherpa.py</code>, <code>scripts/bench-bwe-raw.py</code>, then <code>python bench/serve.py</code>. Weights download on first run and are not committed.</p>
+    <p>Reproduce it: <code>python scripts/bench-models.py</code>, <code>scripts/bench-sherpa.py</code>, <code>scripts/bench-bwe-raw.py</code>, <code>scripts/bench-resemble.py</code>, <code>scripts/bench-modvc.py</code>, then <code>python bench/serve.py</code>. Weights download on first run and are not committed.</p>
   </div>
 </main>
 
-<footer>Generated by <code>scripts/bench-models.py</code> and <code>scripts/bench-bwe-raw.py</code> on the demo take.</footer>
+<footer>Generated by the scripts in <code>scripts/</code> on the demo take.</footer>
 
 <script type="module">
 const rows = await (await fetch('./results.json')).json()
@@ -89,13 +90,14 @@ const rows = await (await fetch('./results.json')).json()
 const tb = document.getElementById('rows')
 for (const r of rows) {
   const tr = document.createElement('tr')
-  tr.innerHTML = `<td>${r.label}</td><td class="num">${r.peak.toFixed(2)}</td>`
+  tr.innerHTML = `<td>${r.label}</td><td class="num">${r.time_s ? `${r.time_s.toFixed(2)} s` : '-'}</td>`
+    + `<td class="num">${r.peak.toFixed(2)}</td>`
     + `<td class="num">${r.rms_db.toFixed(1)} dB</td><td class="num">${r.centroid_hz} Hz</td>`
     + `<td class="num">${r.above_6k_pct.toFixed(2)}%</td>`
   tb.appendChild(tr)
 }
 
-const GOOD = new Set(['voicefixer', 'gtcrn', 'dpdfnet2', 'novasr'])
+const GOOD = new Set(['voicefixer', 'gtcrn', 'modvc', 'resemble', 'dpdfnet2', 'novasr'])
 const WARN = new Set(['lavasr', 'hifiganbwe', 'apbwe'])
 const clips = document.getElementById('clips')
 for (const r of rows) {
