@@ -15,6 +15,7 @@ LABELS = {
     "novasr": "NovaSR 0.2 MB, bandwidth extension",
     "gtcrn": "GTCRN 0.5 MB, denoiser",
     "modvc": "ModVC 26 MB, denoiser (INT8 22 MB)",
+    "modvc-gnorm": "ModVC with p90 level match, denoiser",
     "resemble": "Resemble denoise 40 MB, denoiser",
     "dpdfnet2": "DPDFNet2 48k HR, 10 MB denoiser",
     "dereverb": "MixDirective dereverb, 6 MB",
@@ -30,7 +31,8 @@ TIMINGS = {
     "voicefixer": 15.8,
     "novasr": 1.28,
     "gtcrn": 1.22,
-    "modvc": 0.45,
+    "modvc": 0.61,
+    "modvc-gnorm": 0.73,
     "resemble": 5.85,
     "dpdfnet2": 4.43,
     "lavasr": 7.3,
@@ -38,6 +40,8 @@ TIMINGS = {
 
 rows = []
 for p in sorted(OUT.glob("*.wav")):
+    if p.stem not in LABELS:
+        continue
     x, sr = sf.read(p, dtype="float32")
     x = np.asarray(x, dtype=np.float32)
     spec = np.abs(np.fft.rfft(x))
@@ -52,6 +56,7 @@ for p in sorted(OUT.glob("*.wav")):
         "rms_db": round(20 * np.log10(float(np.sqrt(np.mean(x ** 2))) + 1e-9), 1),
         "centroid_hz": int(np.sum(spec * f) / (np.sum(spec) + 1e-12)),
         "above_6k_pct": round(float(np.sum(spec[f > 6000] ** 2)) / total * 100, 2),
+        "speech_band_pct": round(float(np.sum(spec[(f >= 300) & (f <= 4000)] ** 2)) / total * 100, 2),
         "time_s": TIMINGS.get(p.stem),
     })
 

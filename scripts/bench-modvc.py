@@ -57,14 +57,33 @@ so.intra_op_num_threads = 4
 sess = ort.InferenceSession(fetch(), so, providers=["CPUExecutionProvider"])
 
 _, _, Z = stft(x16, fs=16000, nperseg=512, noverlap=384, boundary="zeros", padded=True)
+# The model was trained on raw librosa spectrograms, which are NOT normalised by
+# the window sum. scipy.stft defaults to scaling='spectrum' (divide by 256), so
+# rebuild the same frames by hand here.
+padded = np.pad(x16, (256, 256))
+win = np.hanning(513)[:-1]
+frames = np.lib.stride_tricks.sliding_window_view(padded, 512)[::128]
+S = np.fft.rfft(frames * win, axis=1).T  # 257 x T
 t0 = time.time()
-mask = sess.run(None, {"stft_in": np.stack([Z.real[:-1], Z.imag[:-1]])[None].astype(np.float32)})[0][0]
+mask = sess.run(None, {"stft_in": np.stack([S.real[1:257], S.imag[1:257]])[None].astype(np.float32)})[0][0]
 dt = time.time() - t0
-spec = np.zeros_like(Z)
-spec[:-1] = (Z[:-1].real + 1j * Z[:-1].imag) * (mask[0] + 1j * mask[1])
-spec[-1] = Z[-1]
-_, y16 = istft(spec, fs=16000, nperseg=512, noverlap=384, boundary="zeros")
-y = resample_poly(np.asarray(y16[: len(x16)], dtype=np.float32), 3, 1).astype(np.float32)
+spec = np.zeros_like(S)
+spec[1:257] = S[1:257] * (mask[0] + 1j * mask[1])
+full = np.zeros((512, S.shape[1]), dtype=np.complex64)
+full[:257] = spec
+for k in range(1, 256):
+    full[512 - k] = np.conj(spec[k])
+time_frames = np.fft.ifft(full, axis=0).real
+acc = np.zeros(len(x16) + 512)
+den = np.zeros(len(x16) + 512)
+for f in range(S.shape[1]):
+    at = f * 128 - 256
+    lo = max(0, -at)
+    hi = min(512, len(x16) - at)
+    acc[at + lo:at + hi] += time_frames[lo:hi, f] * win[lo:hi]
+    den[at + lo:at + hi] += win[lo:hi] ** 2
+y16 = (acc[: len(x16)] / np.maximum(den[: len(x16)], 1e-9)).astype(np.float32)
+y = resample_poly(y16, 3, 1).astype(np.float32)
 y = y[: len(x)]
 pk, rms, cent, hi = stats(y)
 print(f"modvc-denoiser: {dt:5.2f}s  peak {pk:5.2f} rms {rms:6.1f} centroid {cent:6d} >6k {hi:5.2f}%")

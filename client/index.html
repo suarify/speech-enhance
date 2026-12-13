@@ -91,6 +91,11 @@
   .cloudfab:hover { border-color:var(--ink); color:var(--ink); }
   .cloudfab[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
   .cloudfab[aria-pressed="true"] .slash { display:none; }
+  .engine-pill { position:absolute; top:15px; right:60px; z-index:4; display:flex; gap:2px; padding:2px;
+    border:1px solid var(--line); border-radius:999px; background:#fff; }
+  .engine-pill button { font:inherit; font-size:10px; font-weight:700; letter-spacing:.08em; padding:5px 10px;
+    border:0; border-radius:999px; background:transparent; color:var(--mute); cursor:pointer; }
+  .engine-pill button[aria-pressed="true"] { background:var(--ink); color:#fff; }
   .panel { position:relative; }
 
 
@@ -369,6 +374,10 @@
         <path class="slash" d="M3 3l18 18"></path>
       </svg>
     </button>
+    <div class="engine-pill" role="group" aria-label="Engine">
+      <button id="engineFull" aria-pressed="true">Full</button>
+      <button id="engineFast" aria-pressed="false">Fast</button>
+    </div>
     <svg class="viz" id="viz" viewBox="0 0 720 200" preserveAspectRatio="none" role="img" aria-label="Animated comparison: a noisy recording restored to a clean waveform">
       <defs>
         <clipPath id="reveal"><rect id="wipe" x="0" y="0" width="0" height="200"></rect></clipPath>

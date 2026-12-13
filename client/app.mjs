@@ -1,4 +1,5 @@
 import { createEnhancer, enhanceSupported, hasWasmSimd, prepareEnhance, peakOf, preferredBackend, getActiveBackend, releaseEnhance } from '../src/browser.mjs'
+import { prepareFast, enhanceFast } from '../src/fast-engine.mjs'
 import { decodeWav, encodeWav } from '../src/wav.mjs'
 import { resampleAt } from '../src/resample.mjs'
 import { CONFIG } from './config.mjs'
@@ -475,6 +476,7 @@ function ensureModel() {
 const offlineCapable = await enhanceSupported()
 const backend = offlineCapable ? await preferredBackend() : 'wasm'
 let procMode = 'offline'
+let engine = new URLSearchParams(location.search).get('engine') === 'fast' ? 'fast' : 'full'
 let cloudToken = sessionStorage.getItem('se_cloud_token') || ''
 let forcedBackend = null
 
@@ -600,6 +602,36 @@ $('modeCloud').onclick = () => setProcMode('cloud')
 $('cloudToggle').onclick = () => setProcMode(procMode === 'cloud' ? 'offline' : 'cloud')
 $('cloudCancel').onclick = () => setProcMode('offline')
 
+function setEngine(next) {
+  engine = next
+  $('engineFull').setAttribute('aria-pressed', String(next === 'full'))
+  $('engineFast').setAttribute('aria-pressed', String(next === 'fast'))
+  resultCache.clear()
+  log(`engine -> ${next}`)
+  if (procMode !== 'offline') return
+  if (next === 'fast') {
+    $('vizPhase').textContent = 'Loading fast engine'
+    $('vizDetail').textContent = 'ModVC plus NovaSR, about 27 MB. Fast denoise and bandwidth, no dereverb.'
+    prepareFast({ ortUrl: CONFIG.ortUrl ?? undefined, wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined })
+      .then(() => {
+        $('vizPhase').textContent = 'Fast engine ready'
+        $('vizDetail').textContent = 'Nothing is uploaded. Denoise and bandwidth run on this device.'
+        setStatus('ready', 'FAST ENGINE READY')
+      })
+      .catch((err) => log(`fast engine load failed: ${err.message}`))
+  } else if (modelReady) {
+    $('vizPhase').textContent = 'Ready'
+    $('vizDetail').textContent = backend === 'webgpu'
+      ? 'Model cached on this device. Nothing is uploaded.'
+      : 'CPU backend: works everywhere, but much slower than WebGPU.'
+    setStatus('ready', backend === 'webgpu' ? 'MODEL READY · WEBGPU' : 'MODEL READY · CPU')
+  }
+}
+$('engineFull').onclick = () => setEngine('full')
+$('engineFast').onclick = () => setEngine('fast')
+$('engineFull').setAttribute('aria-pressed', String(engine === 'full'))
+$('engineFast').setAttribute('aria-pressed', String(engine === 'fast'))
+
 $('cloudForm').onsubmit = async (e) => {
   e.preventDefault()
   $('gateErr').textContent = ''
@@ -643,6 +675,14 @@ if (!offlineCapable) {
   $('track').classList.remove('loading')
   $('vizPhase').textContent = 'Ready when you are'
   $('vizDetail').textContent = 'The model loads on first use.'
+} else if (engine === 'fast') {
+  prepareFast({ ortUrl: CONFIG.ortUrl ?? undefined, wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined })
+    .then(() => {
+      $('vizPhase').textContent = 'Fast engine ready'
+      $('vizDetail').textContent = 'ModVC plus NovaSR, cached on this device. Nothing is uploaded.'
+      setStatus('ready', 'FAST ENGINE READY')
+    })
+    .catch((err) => log(`fast engine load failed: ${err.message}`))
 } else {
   ensureModel().catch(() => {})
 }
@@ -1007,11 +1047,19 @@ function serveCached(key, x, label, filename) {
   log(`cache hit, skipped inference`)
 }
 
+async function runFast(x) {
+  return enhanceFast(x, {
+    ortUrl: CONFIG.ortUrl ?? undefined,
+    wasmOrtUrl: CONFIG.wasmOrtUrl ?? undefined,
+    onPhase: (p) => { $('vizPhase').textContent = p },
+  })
+}
+
 async function enhanceBuffer(x, label, filename) {
   if (!x.length) throw new Error('Nothing to enhance, the input was empty.')
   if (peakOf(x) < 1e-3) throw new Error('That input is silent, so there is nothing to restore.')
 
-  const key = `${procMode}:${forcedBackend ?? getActiveBackend() ?? backend}:${hashSamples(x)}`
+  const key = `${procMode}:${engine}:${forcedBackend ?? getActiveBackend() ?? backend}:${hashSamples(x)}`
   if (resultCache.has(key)) { serveCached(key, x, label, filename); return }
 
   let y = null
@@ -1019,19 +1067,20 @@ async function enhanceBuffer(x, label, filename) {
   if (procMode === 'cloud') {
     y = await enhanceInCloud(x)
   } else {
-    // A GPU can succeed yet emit silence or unrelated noise on some drivers.
-    // Try the fast backend, then CPU, then the server, and verify each result.
+    const runs = []
+    if (engine === 'fast') runs.push(['fast (ModVC + NovaSR)', () => runFast(x)])
     const first = forcedBackend ?? getActiveBackend() ?? backend
     const attempts = [first]
     if (!attempts.includes('wasm')) attempts.push('wasm')
-    for (const choice of attempts) {
+    for (const choice of attempts) runs.push([choice, () => runLocal(x, choice)])
+    for (const [name, run] of runs) {
       try {
-        y = await runLocal(x, choice)
+        y = await run()
         if (!qualityOk(x, y)) throw new Error('output failed the quality check')
-        via = choice
+        via = name
         break
       } catch (err) {
-        log(`local ${choice} unusable: ${err.message}`)
+        log(`local ${name} unusable: ${err.message}`)
         y = null
       }
     }

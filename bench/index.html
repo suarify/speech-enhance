@@ -34,6 +34,16 @@
   .method b { display:block; font-size:14px; margin-bottom:6px; }
   .method p { margin:0 0 8px; font-size:12px; color:#444; line-height:1.65; }
   .method code { background:#eee; padding:1px 4px; border-radius:4px; font-size:11px; }
+  .chart { border:1px solid var(--line); border-radius:12px; padding:12px; margin:0 0 26px; overflow:auto; }
+  .chart svg { display:block; width:100%; height:auto; min-width:600px; }
+  .chart .axis { stroke:#ccc; stroke-width:1; }
+  .chart .grid { stroke:#eee; stroke-width:1; }
+  .chart text { font:10px Inter,-apple-system,Segoe UI,Arial,sans-serif; fill:var(--mute); }
+  .chart .lab { font-weight:600; fill:var(--ink); font-size:9px; }
+  .chart .good { fill:#15803d; }
+  .chart .warn { fill:#b91c1c; }
+  .chart .gray { fill:#9ca3af; }
+  h2.chart-title { font-size:20px; letter-spacing:-.03em; margin:30px 0 8px; }
   footer { border-top:1px solid var(--line); padding:18px clamp(16px,5vw,56px); font-size:12px; color:var(--mute); }
 </style>
 </head>
@@ -49,7 +59,7 @@
 
   <div class="verdict">
     <b>Verdict: no single model replaces VoiceFixer, but ModVC is a serious fast path.</b>
-    <p><strong>ModVC</strong> (26 MB, INT8 22 MB) denoised the take in 0.45 s, about 35 times faster than VoiceFixer, and ships an ONNX graph aimed at WebGPU and WASM. GTCRN (0.5 MB, 1.22 s), DPDFNet2 (10 MB, 4.43 s) and Resemble denoise (40 MB, 5.85 s) are also real denoisers. All four remove noise but do not rebuild bandwidth, so speech stays narrow. <strong>NovaSR</strong> (0.2 MB, 1.28 s) is the opposite: bandwidth extension with no denoising. VoiceFixer remains the only single model doing noise, reverb and bandwidth together. LavaSR, HiFiGAN-BWE and AP-BWE are bandwidth extension only and mostly synthesise high frequency on a noisy take, which reads as hiss.</p>
+    <p><strong>ModVC</strong> (26 MB, INT8 22 MB) denoised the take in 0.61 s, about 26 times faster than VoiceFixer, and ships an ONNX graph aimed at WebGPU and WASM. GTCRN (0.5 MB, 1.22 s), DPDFNet2 (10 MB, 4.43 s) and Resemble denoise (40 MB, 5.85 s) are also real denoisers. All four remove noise but do not rebuild bandwidth, so speech stays narrow. <strong>NovaSR</strong> (0.2 MB, 1.28 s) is the opposite: bandwidth extension with no denoising. VoiceFixer remains the only single model doing noise, reverb and bandwidth together. LavaSR, HiFiGAN-BWE and AP-BWE are bandwidth extension only and mostly synthesise high frequency on a noisy take, which reads as hiss.</p>
   </div>
 
   <table>
@@ -58,6 +68,13 @@
     </thead>
     <tbody id="rows"></tbody>
   </table>
+
+  <h2 class="chart-title">Speed vs speech-band quality</h2>
+  <p class="lede" style="font-size:13px;margin:0 0 12px">Left is faster, up is more speech energy in the 300 Hz to 4 kHz band. The top-left corner is the useful place to be.</p>
+  <div class="chart" id="quad"></div>
+
+  <h2 class="chart-title">Speed, one clip at a time</h2>
+  <div class="chart" id="speedbars"></div>
 
   <div id="clips"></div>
 
@@ -69,15 +86,17 @@
   <ul class="note" style="line-height:1.8">
     <li><b>ZipEnhancer</b> (ONNX exports on HF) is not usable as published: both exports fail on a dynamic frame count with a hard-coded attention reshape. The fixed 200 ms export would need manual chunking.</li>
     <li><b>Dereverb-only</b> model works (centroid 1.9 kHz, almost no top end) but alone leaves the take narrow and dull.</li>
-    <li><b>Fastest usable stack</b> is ModVC for noise then NovaSR for bandwidth: 1.7 s total for 13.7 s of audio, versus 15.8 s for VoiceFixer alone. For a 30 s clip that projects to roughly 4 s instead of 35 s. Both are small enough to ship in WASM, with a 22 MB INT8 ModVC build for phones.</li>
+    <li><b>Fastest usable stack</b> is ModVC for noise then NovaSR for bandwidth: 1.9 s total for 13.7 s of audio, versus 15.8 s for VoiceFixer alone. For a 30 s clip that projects to roughly 4 s instead of 35 s. Both are small enough to ship in WASM, with a 22 MB INT8 ModVC build for phones.</li>
+    <li><b>Input level matters, but brute force is not better</b>: a p90 frame level of 0.8 (<code>modvc-gnorm</code>) pushed the above-6 kHz share to 1.69% and the noise floor to -61 dB, yet speech-band energy fell from 36% to 25%, so it sounds duller. A 10x boost helped the floor but also lost speech band, and three repeated passes made the output worse. The app uses a single pass with a 0.8 peak gain.</li>
     <li><b>Resemble</b> is the newest denoiser we checked. Its ONNX denoiser works (5.85 s, 40 MB) and sounds clean, but it is slower and larger than ModVC. The separate enhancer stage is much larger and was not used.</li>
+    <li><b>VoiceFixer batching</b> is not a free win. The graph input is fixed at <code>[1, 132300]</code>, so each 3 s window needs its own session. Two sessions cut the 13.7 s take from 18.5 s to 14.0 s; four sessions were slower at 16.6 s and use four copies of the 246 MB weights. The fast chain is the better answer.</li>
     <li>All of these are far smaller than VoiceFixer's 246 MB, which is why they are worth keeping as WASM companions even if none replaces it.</li>
   </ul>
 
   <div class="method">
     <b>How this was measured</b>
     <p>Every clip above is attached and playable, so you can judge with your own ears rather than trusting a table. All engines processed the same 13.7 second Malay take (band-limited to 7.5 kHz, 20 dB SNR street noise, light clipping), and every output was loudness matched to the input on p90 frame level before measuring, so no engine is flattered or penalised by gain.</p>
-    <p>Centroid and above-6 kHz share come from an FFT over the whole file. Speed is wall clock on a 4 vCPU CPU-only host, single run after load, so treat it as an order of magnitude rather than a benchmark.</p>
+    <p>Centroid and above-6 kHz share come from an FFT over the whole file. The quadrant chart uses the share of energy in the 300 Hz to 4 kHz speech band as its quality axis. Speed is wall clock on a 4 vCPU CPU-only host, single run after load, so treat it as an order of magnitude rather than a benchmark.</p>
     <p>Reproduce it: <code>python scripts/bench-models.py</code>, <code>scripts/bench-sherpa.py</code>, <code>scripts/bench-bwe-raw.py</code>, <code>scripts/bench-resemble.py</code>, <code>scripts/bench-modvc.py</code>, then <code>python bench/serve.py</code>. Weights download on first run and are not committed.</p>
   </div>
 </main>
@@ -86,6 +105,62 @@
 
 <script type="module">
 const rows = await (await fetch('./results.json')).json()
+const timed = rows.filter((r) => r.time_s)
+
+const GOOD = new Set(['voicefixer', 'gtcrn', 'modvc', 'modvc-gnorm', 'resemble', 'dpdfnet2', 'novasr'])
+const WARN = new Set(['lavasr', 'hifiganbwe', 'apbwe'])
+const color = (key) => GOOD.has(key) ? 'good' : WARN.has(key) ? 'warn' : 'gray'
+
+/* Quadrant: x is log time, y is speech-band energy share. */
+{
+  const W = 760, H = 380, L = 60, R = 20, T = 20, B = 46
+  const iw = W - L - R, ih = H - T - B
+  const lx = (t) => L + ((Math.log10(t) - Math.log10(0.3)) / (Math.log10(20) - Math.log10(0.3))) * iw
+  const ly = (q) => T + (1 - q / 100) * ih
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Speed versus speech-band quality">`
+  for (const q of [0, 25, 50, 75, 100]) {
+    s += `<line class="grid" x1="${L}" y1="${ly(q)}" x2="${W - R}" y2="${ly(q)}"/>`
+    s += `<text x="${L - 8}" y="${ly(q) + 3}" text-anchor="end">${q}</text>`
+  }
+  for (const t of [0.3, 0.5, 1, 2, 5, 10, 20]) {
+    s += `<line class="grid" x1="${lx(t)}" y1="${T}" x2="${lx(t)}" y2="${H - B}"/>`
+    s += `<text x="${lx(t)}" y="${H - B + 16}" text-anchor="middle">${t}s</text>`
+  }
+  const times = timed.map((r) => r.time_s).sort((a, b) => a - b)
+  const quals = timed.map((r) => r.speech_band_pct).sort((a, b) => a - b)
+  const mx = times[Math.floor(times.length / 2)]
+  const my = quals[Math.floor(quals.length / 2)]
+  s += `<line class="axis" x1="${lx(mx)}" y1="${T}" x2="${lx(mx)}" y2="${H - B}" stroke-dasharray="4 4"/>`
+  s += `<line class="axis" x1="${L}" y1="${ly(my)}" x2="${W - R}" y2="${ly(my)}" stroke-dasharray="4 4"/>`
+  s += `<text x="${W - R - 4}" y="${T + 14}" text-anchor="end" class="lab">fast + clean</text>`
+  for (const r of timed) {
+    const x = lx(r.time_s), y = ly(r.speech_band_pct)
+    s += `<circle class="${color(r.key)}" cx="${x}" cy="${y}" r="5" opacity=".9"/>`
+    s += `<text class="lab" x="${x + 8}" y="${y - 6}">${r.key}</text>`
+  }
+  s += `<text x="${L + iw / 2}" y="${H - 6}" text-anchor="middle">time for 13.7 s of audio (log scale)</text>`
+  s += `<text x="12" y="${T + ih / 2}" text-anchor="middle" transform="rotate(-90 12 ${T + ih / 2})">speech-band energy %</text>`
+  document.getElementById('quad').innerHTML = s + '</svg>'
+}
+
+/* Horizontal speed bars. */
+{
+  const sorted = [...timed].sort((a, b) => a.time_s - b.time_s)
+  const W = 760, L = 210, R = 60, row = 30
+  const H = sorted.length * row + 26
+  const max = Math.max(...sorted.map((r) => r.time_s)) * 1.05
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Processing time by model">`
+  sorted.forEach((r, i) => {
+    const y = 10 + i * row
+    const w = ((W - L - R) * r.time_s) / max
+    s += `<text class="lab" x="${L - 8}" y="${y + 13}" text-anchor="end">${r.key}</text>`
+    s += `<rect class="${color(r.key)}" x="${L}" y="${y + 2}" width="${w}" height="16" rx="3" opacity=".8"/>`
+    s += `<text x="${L + w + 6}" y="${y + 14}">${r.time_s.toFixed(2)}s</text>`
+  })
+  s += `<text x="${L}" y="${H - 4}">0s</text>`
+  s += `<text x="${W - R}" y="${H - 4}" text-anchor="end">${max.toFixed(1)}s</text>`
+  document.getElementById('speedbars').innerHTML = s + '</svg>'
+}
 
 const tb = document.getElementById('rows')
 for (const r of rows) {
@@ -97,8 +172,6 @@ for (const r of rows) {
   tb.appendChild(tr)
 }
 
-const GOOD = new Set(['voicefixer', 'gtcrn', 'modvc', 'resemble', 'dpdfnet2', 'novasr'])
-const WARN = new Set(['lavasr', 'hifiganbwe', 'apbwe'])
 const clips = document.getElementById('clips')
 for (const r of rows) {
   const tag = GOOD.has(r.key) ? '<span class="tag good">usable</span>'
