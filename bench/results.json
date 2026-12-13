@@ -10,7 +10,10 @@
     "above_6k_pct": 3.67,
     "speech_band_pct": 32.03,
     "clarity": 4.5,
-    "time_s": null
+    "time_s": null,
+    "size_mb": null,
+    "load_s": null,
+    "lookahead_s": null
   },
   {
     "key": "voicefixer",
@@ -23,7 +26,10 @@
     "above_6k_pct": 4.45,
     "speech_band_pct": 32.64,
     "clarity": 9.5,
-    "time_s": 10.2
+    "time_s": 10.2,
+    "size_mb": 223.7,
+    "load_s": 1.07,
+    "lookahead_s": 3.0
   },
   {
     "key": "novasr",
@@ -36,7 +42,10 @@
     "above_6k_pct": 2.29,
     "speech_band_pct": 32.4,
     "clarity": 6.5,
-    "time_s": 1.28
+    "time_s": 1.28,
+    "size_mb": 0.2,
+    "load_s": 0.02,
+    "lookahead_s": 0.1
   },
   {
     "key": "gtcrn",
@@ -49,7 +58,10 @@
     "above_6k_pct": 1.3,
     "speech_band_pct": 32.47,
     "clarity": 8.0,
-    "time_s": 1.22
+    "time_s": 1.22,
+    "size_mb": 0.5,
+    "load_s": 0.12,
+    "lookahead_s": 0.05
   },
   {
     "key": "modvc",
@@ -62,7 +74,10 @@
     "above_6k_pct": 2.44,
     "speech_band_pct": 35.84,
     "clarity": 7.5,
-    "time_s": 0.61
+    "time_s": 0.61,
+    "size_mb": 26.5,
+    "load_s": 0.08,
+    "lookahead_s": 0.05
   },
   {
     "key": "modvc-gnorm",
@@ -75,7 +90,10 @@
     "above_6k_pct": 1.69,
     "speech_band_pct": 25.24,
     "clarity": 6.5,
-    "time_s": 0.73
+    "time_s": 0.73,
+    "size_mb": null,
+    "load_s": null,
+    "lookahead_s": null
   },
   {
     "key": "resemble",
@@ -88,7 +106,10 @@
     "above_6k_pct": 3.29,
     "speech_band_pct": 32.18,
     "clarity": 7.0,
-    "time_s": 5.85
+    "time_s": 5.85,
+    "size_mb": 40.7,
+    "load_s": 0.24,
+    "lookahead_s": 30.0
   },
   {
     "key": "dpdfnet2",
@@ -101,7 +122,10 @@
     "above_6k_pct": 1.6,
     "speech_band_pct": 33.01,
     "clarity": 8.5,
-    "time_s": 4.43
+    "time_s": 4.43,
+    "size_mb": 10.1,
+    "load_s": 0.26,
+    "lookahead_s": 0.05
   },
   {
     "key": "dereverb",
@@ -114,7 +138,10 @@
     "above_6k_pct": 0.88,
     "speech_band_pct": 51.92,
     "clarity": 6.0,
-    "time_s": null
+    "time_s": null,
+    "size_mb": 5.7,
+    "load_s": 0.05,
+    "lookahead_s": 0.1
   },
   {
     "key": "lavasr",
@@ -127,7 +154,10 @@
     "above_6k_pct": 77.53,
     "speech_band_pct": 7.49,
     "clarity": 3.0,
-    "time_s": 7.3
+    "time_s": 7.3,
+    "size_mb": 52.0,
+    "load_s": null,
+    "lookahead_s": 1.0
   },
   {
     "key": "hifiganbwe",
@@ -140,7 +170,10 @@
     "above_6k_pct": 21.83,
     "speech_band_pct": 26.54,
     "clarity": 3.5,
-    "time_s": null
+    "time_s": null,
+    "size_mb": 4.0,
+    "load_s": 0.05,
+    "lookahead_s": 0.5
   },
   {
     "key": "apbwe",
@@ -153,7 +186,10 @@
     "above_6k_pct": 91.15,
     "speech_band_pct": 3.8,
     "clarity": 2.5,
-    "time_s": null
+    "time_s": null,
+    "size_mb": 113.6,
+    "load_s": 0.27,
+    "lookahead_s": 1.0
   },
   {
     "key": "baseline-16k",
@@ -166,6 +202,9 @@
     "above_6k_pct": 1.8,
     "speech_band_pct": 32.7,
     "clarity": 5.0,
-    "time_s": null
+    "time_s": null,
+    "size_mb": null,
+    "load_s": null,
+    "lookahead_s": null
   }
 ]

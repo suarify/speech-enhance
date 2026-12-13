@@ -57,6 +57,45 @@ CLARITY = {
     "modvc-gnorm": 6.5,
 }
 
+# Size in MB, measured session init time (warm disk, 4 vCPU), and the
+# algorithmic lookahead a live path would pay. Lookahead for the chunked BWE
+# models is an estimate from their block size, not a vendor figure.
+SIZE_MB = {
+    "voicefixer": 223.7,
+    "modvc": 26.5,
+    "novasr": 0.2,
+    "gtcrn": 0.5,
+    "dpdfnet2": 10.1,
+    "resemble": 40.7,
+    "dereverb": 5.7,
+    "lavasr": 52.0,
+    "hifiganbwe": 4.0,
+    "apbwe": 113.6,
+}
+LOAD_S = {
+    "voicefixer": 1.07,
+    "modvc": 0.08,
+    "novasr": 0.02,
+    "gtcrn": 0.12,
+    "dpdfnet2": 0.26,
+    "resemble": 0.24,
+    "dereverb": 0.05,
+    "hifiganbwe": 0.05,
+    "apbwe": 0.27,
+}
+LOOKAHEAD_S = {
+    "voicefixer": 3.0,
+    "modvc": 0.05,
+    "novasr": 0.10,
+    "gtcrn": 0.05,
+    "dpdfnet2": 0.05,
+    "resemble": 30.0,
+    "dereverb": 0.10,
+    "lavasr": 1.0,
+    "hifiganbwe": 0.5,
+    "apbwe": 1.0,
+}
+
 rows = []
 for p in sorted(OUT.glob("*.wav")):
     if p.stem not in LABELS:
@@ -78,6 +117,9 @@ for p in sorted(OUT.glob("*.wav")):
         "speech_band_pct": round(float(np.sum(spec[(f >= 300) & (f <= 4000)] ** 2)) / total * 100, 2),
         "clarity": CLARITY.get(p.stem),
         "time_s": TIMINGS.get(p.stem),
+        "size_mb": SIZE_MB.get(p.stem),
+        "load_s": LOAD_S.get(p.stem),
+        "lookahead_s": LOOKAHEAD_S.get(p.stem),
     })
 
 order = list(LABELS)

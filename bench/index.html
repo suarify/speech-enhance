@@ -64,6 +64,18 @@
   .conclusion h2 { font-size:20px; letter-spacing:-.03em; margin:0 0 8px; }
   .conclusion p, .conclusion li { font-size:13px; color:#333; line-height:1.7; }
   .conclusion ul { margin:8px 0 0; padding-left:20px; }
+  .fit-controls { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 12px; }
+  .ctl-label { font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); margin:0 4px 0 10px; }
+  .ctl-label:first-child { margin-left:0; }
+  .fitbtn { font:inherit; font-size:11px; font-weight:600; padding:6px 11px; border:1px solid var(--line); border-radius:999px; background:#fff; color:var(--mute); cursor:pointer; }
+  .fitbtn[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .fit-table { width:100%; border-collapse:collapse; font-size:12px; }
+  .fit-table th { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); }
+  .fit-table td { padding:7px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  .fit-table td.num { font-variant-numeric:tabular-nums; }
+  .scorebar { height:6px; background:#eee; border-radius:999px; overflow:hidden; min-width:60px; }
+  .scorebar i { display:block; height:100%; background:var(--ink); }
+  .live-fail { color:var(--bad); font-weight:700; }
   footer { border-top:1px solid var(--line); padding:18px clamp(16px,5vw,56px); font-size:12px; color:var(--mute); }
 </style>
 </head>
@@ -100,6 +112,20 @@
   <h2 class="chart-title">Speed, one clip at a time</h2>
   <div class="chart" id="speedbars"></div>
 
+  <h2 class="chart-title">Fit formula: size, load, speed, streaming</h2>
+  <p class="lede" style="font-size:13px;margin:0 0 10px">Time for a whole clip is <b>T = 8 &middot; S / BW + init + RTF &middot; D</b>, where S is megabytes, BW is megabits per second, init is session setup and RTF is processing seconds per audio second. File score rewards throughput. Live score also needs the model to keep up in real time and to emit with short lookahead, so it multiplies a 0.5 s latency target by realtime speed.</p>
+  <div class="fit-controls">
+    <span class="ctl-label">Clip</span>
+    <button class="fitbtn" data-d="15" aria-pressed="false">15 s</button>
+    <button class="fitbtn" data-d="30" aria-pressed="true">30 s</button>
+    <button class="fitbtn" data-d="60" aria-pressed="false">60 s</button>
+    <span class="ctl-label">Bandwidth</span>
+    <button class="fitbtn" data-bw="10" aria-pressed="false">10 Mbps</button>
+    <button class="fitbtn" data-bw="25" aria-pressed="true">25 Mbps</button>
+    <button class="fitbtn" data-bw="100" aria-pressed="false">100 Mbps</button>
+  </div>
+  <div class="chart" id="fit"></div>
+
   <h2 class="rank-title">Before and after, ranked by clarity</h2>
   <p class="lede" style="font-size:13px;margin:0 0 18px">Every row has the same degraded input on the left and that engine's output on the right. Press both to compare. Ordered by the clarity score, best first.</p>
   <div id="clips"></div>
@@ -122,7 +148,7 @@
   <div class="method">
     <b>How this was measured</b>
     <p>Every clip above is attached and playable, so you can judge with your own ears rather than trusting a table. All engines processed the same 13.7 second Malay take (band-limited to 7.5 kHz, 20 dB SNR street noise, light clipping), and every output was loudness matched to the input on p90 frame level before measuring, so no engine is flattered or penalised by gain.</p>
-    <p>Centroid and above-6 kHz share come from an FFT over the whole file. The quadrant's clarity score is our A/B listening judgement, corrected with the spectrum data: hiss and white noise removed, voice kept full, no metallic top end. It is subjective, but the order was stable across repeated listens. Speed is wall clock on a 4 vCPU CPU-only host, single run after load, so treat it as an order of magnitude rather than a benchmark.</p>
+    <p>Centroid and above-6 kHz share come from an FFT over the whole file. The quadrant's clarity score is our A/B listening judgement, corrected with the spectrum data: hiss and white noise removed, voice kept full, no metallic top end. It is subjective, but the order was stable across repeated listens. Speed is wall clock on a 4 vCPU CPU-only host, single run after load, so treat it as an order of magnitude rather than a benchmark. In the fit table, init is measured warm session setup, download assumes the chosen link speed, and lag is the algorithmic lookahead: exact for frame models, estimated from block size for the chunked bandwidth extension models.</p>
     <p>Reproduce it: <code>python scripts/bench-models.py</code>, <code>scripts/bench-sherpa.py</code>, <code>scripts/bench-bwe-raw.py</code>, <code>scripts/bench-resemble.py</code>, <code>scripts/bench-modvc.py</code>, <code>scripts/bench-vf-hop.py</code>, then <code>python bench/serve.py</code>. Weights download on first run and are not committed.</p>
   <div class="conclusion">
     <h2>Conclusion, and how we tried to make VoiceFixer faster</h2>
@@ -211,6 +237,53 @@ for (const r of ordered) {
     + `<td class="num">${r.rms_db.toFixed(1)} dB</td><td class="num">${r.centroid_hz} Hz</td>`
     + `<td class="num">${r.above_6k_pct.toFixed(2)}%</td>`
   tb.appendChild(tr)
+}
+
+/* Fit formula table. */
+{
+  const fitRows = rows.filter((r) => Number.isFinite(r.size_mb) && Number.isFinite(r.time_s))
+  const rtfOf = (r) => r.time_s / 13.7
+  const render = (D, bw) => {
+    const data = fitRows.map((r) => {
+      const rtf = rtfOf(r)
+      const dl = (8 * r.size_mb) / bw
+      const total = dl + r.load_s + rtf * D
+      const eff = D / total
+      const fileScore = Math.min(100, (eff / 10) * 100)
+      const liveFactor = Math.min(1, 0.5 / Math.max(r.lookahead_s, 0.001))
+        * Math.min(1, 1 / Math.max(rtf, 0.01))
+      return { r, rtf, dl, total, eff, fileScore, liveScore: liveFactor * 100 }
+    }).sort((a, b) => b.fileScore - a.fileScore)
+
+    let h = '<table class="fit-table"><thead><tr>'
+      + '<th>Model</th><th>Size</th><th>Download</th><th>Init</th><th>RTF</th><th>Lag</th>'
+      + `<th>Total ${D} s</th><th>x realtime</th><th>File score</th><th>Live score</th>`
+      + '</tr></thead><tbody>'
+    for (const d of data) {
+      const live = d.liveScore >= 60 ? '<span class="tag ok">live ok</span>'
+        : d.liveScore >= 25 ? '<span class="tag warn">too slow</span>'
+        : '<span class="tag warn">offline only</span>'
+      h += `<tr><td>${d.r.key}</td><td class="num">${d.r.size_mb.toFixed(1)} MB</td>`
+        + `<td class="num">${d.dl.toFixed(1)} s</td><td class="num">${d.r.load_s.toFixed(2)} s</td>`
+        + `<td class="num">${d.rtf.toFixed(2)}</td><td class="num">${d.r.lookahead_s} s</td>`
+        + `<td class="num"><b>${d.total.toFixed(1)} s</b></td><td class="num">${d.eff.toFixed(1)}x</td>`
+        + `<td><div class="scorebar"><i style="width:${Math.round(d.fileScore)}%"></i></div>${Math.round(d.fileScore)}</td>`
+        + `<td class="num">${Math.round(d.liveScore)} ${live}</td></tr>`
+    }
+    document.getElementById('fit').innerHTML = h + '</tbody></table>'
+  }
+  let dur = 30
+  let bw = 25
+  render(dur, bw)
+  for (const b of document.querySelectorAll('.fitbtn')) {
+    b.addEventListener('click', () => {
+      const group = b.dataset.d ? '.fitbtn[data-d]' : '.fitbtn[data-bw]'
+      for (const o of document.querySelectorAll(group)) o.setAttribute('aria-pressed', String(o === b))
+      if (b.dataset.d) dur = Number(b.dataset.d)
+      else bw = Number(b.dataset.bw)
+      render(dur, bw)
+    })
+  }
 }
 
 const clips = document.getElementById('clips')
