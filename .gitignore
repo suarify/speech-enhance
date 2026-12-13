@@ -11,3 +11,4 @@ bench/.models/
 bench/shot.png
 
 .venv-onnx/
+space/
