@@ -66,6 +66,28 @@ def get_engine() -> EnhanceEngine:
     return ENGINE
 
 
+DENOISER = None
+DENOISE_MODEL = ROOT / "checkpoints" / "dpdfnet2_48khz_hr.onnx"
+
+
+def get_denoiser():
+    """DPDFNet2 48 kHz HR via sherpa-onnx, the same model as the bench."""
+    global DENOISER
+    if DENOISER is None:
+        import sherpa_onnx
+        config = sherpa_onnx.OfflineSpeechDenoiserConfig(
+            model=sherpa_onnx.OfflineSpeechDenoiserModelConfig(
+                dpdfnet=sherpa_onnx.OfflineSpeechDenoiserDpdfNetModelConfig(
+                    model=str(DENOISE_MODEL)),
+                num_threads=2,
+                debug=False,
+                provider="cpu",
+            )
+        )
+        DENOISER = sherpa_onnx.OfflineSpeechDenoiser(config)
+    return DENOISER
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -144,6 +166,27 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             return self._send(200, json.dumps({"token": issue_token()}).encode(), "application/json")
+
+        if self.path == "/api/denoise":
+            if length <= 0 or length > 40 * 1024 * 1024:
+                return self._send(400, b"invalid Content-Length", "text/plain")
+            raw = self.rfile.read(length)
+            try:
+                x, sr = sf.read(io.BytesIO(raw), dtype="float32")
+                x = np.asarray(x, dtype=np.float32)
+                if x.ndim > 1:
+                    x = x[:, 0]
+                if len(x) / sr > 90:
+                    return self._send(413, b"clip longer than 90 seconds", "text/plain")
+                out_audio = get_denoiser()(np.ascontiguousarray(x), int(sr))
+                y = np.asarray(out_audio.samples, dtype=np.float32)
+                buf = io.BytesIO()
+                sf.write(buf, y, int(out_audio.sample_rate), format="WAV", subtype="PCM_16")
+                self._send(200, buf.getvalue(), "audio/wav",
+                           {"X-Model": "dpdfnet2_48khz_hr", "X-Sample-Rate": str(out_audio.sample_rate)})
+            except Exception as exc:
+                self._send(500, str(exc).encode(), "text/plain")
+            return
 
         if self.path != "/api/enhance":
             return self._send(404, b"not found", "text/plain")
