@@ -101,6 +101,20 @@
 
   /* carousel: transform-driven so the arrows never depend on scroll-snap */
   .carousel { position:relative; margin-bottom:44px; }
+  .livewave { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:4;
+    display:flex; align-items:center; gap:3px; padding:9px 13px; border-radius:999px;
+    background:rgba(0,0,0,.40); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); pointer-events:none; }
+  .livewave i { display:block; width:3px; height:32px; border-radius:2px; background:#fff;
+    transform:scaleY(.3); transform-origin:center; animation:speak 1.05s ease-in-out infinite; }
+  .livewave i:nth-child(1) { animation-delay:0s; }
+  .livewave i:nth-child(2) { animation-delay:.14s; }
+  .livewave i:nth-child(3) { animation-delay:.28s; }
+  .livewave i:nth-child(4) { animation-delay:.07s; }
+  .livewave i:nth-child(5) { animation-delay:.21s; }
+  .livewave i:nth-child(6) { animation-delay:.35s; }
+  .livewave i:nth-child(7) { animation-delay:.11s; }
+  @keyframes speak { 0%,100% { transform:scaleY(.22); } 50% { transform:scaleY(1); } }
+  @media (prefers-reduced-motion: reduce) { .livewave i { animation:none; transform:scaleY(.55); } }
   .cviewport { overflow:hidden; }
   .ctrack { display:flex; gap:16px; transition:transform .45s cubic-bezier(.4,0,.2,1); will-change:transform; }
   .scene { margin:0; flex:0 0 58%; transform:scale(.75); transform-origin:center; opacity:.45; transition:transform .45s ease, opacity .45s ease; }
@@ -309,6 +323,7 @@
   <p class="subheader"><b>Offline</b> runs the model on your own GPU, nothing leaves the device. <b>Cloud</b> sends the file to our server and needs no download, useful on browsers without WebGPU.</p>
 
   <section class="carousel" aria-label="Before and after examples">
+    <div class="livewave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <button class="cbtn prev" id="scenePrev" aria-label="Previous example">&#8249;</button>
     <div class="cviewport">
     <div class="ctrack" id="sceneTrack">
