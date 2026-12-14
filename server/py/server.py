@@ -72,7 +72,7 @@ class Handler(BaseHTTPRequestHandler):
             name = (parse_qs(urlparse(self.path).query).get("name") or [""])[0]
             # Read-only, one file, no path traversal. Exists so offline demos on
             # other origins can fetch the ONNX without a 26 MB duplicate upload.
-            if name != "modvc_denoiser.onnx":
+            if name not in ("modvc_denoiser.onnx", "dpdfnet2_48khz_hr.onnx"):
                 return self._send(404, b"not found", "text/plain")
             f = ROOT / "client" / "assets" / name
             if not f.is_file():
