@@ -33,93 +33,11 @@ ENGINE: EnhanceEngine | None = None
 STATIC_DIRS = ("client", "src", "samples", "LICENSE", "checkpoints")
 API_ONLY = False
 
-# Public demo routes are only for the Kapas pages, rate limited per IP, one
-# heavy job at a time. This is abuse control, not authentication.
-ALLOWED_ORIGINS = (
-    "https://suarify-kapas-tts.static.hf.space",
-    "https://suarify.github.io",
-    "http://127.0.0.1:8160",
-    "http://localhost:8160",
-    "http://127.0.0.1:8161",
-    "http://localhost:8161",
-)
-RATE_WINDOW = 3600.0
-RATE_LIMIT = 20
-RATE: dict[str, list[float]] = {}
-HEAVY_LOCK = __import__("threading").Lock()
-
-
-def origin_allowed(headers) -> bool:
-    origin = headers.get("Origin") or ""
-    if origin in ALLOWED_ORIGINS:
-        return True
-    ref = headers.get("Referer") or ""
-    return any(ref.startswith(o + "/") for o in ALLOWED_ORIGINS)
-
-
-def rate_ok(ip: str) -> bool:
-    now = time.time()
-    hits = [t for t in RATE.get(ip, []) if now - t < RATE_WINDOW]
-    if len(hits) >= RATE_LIMIT:
-        RATE[ip] = hits
-        return False
-    hits.append(now)
-    RATE[ip] = hits
-    return True
-
-# Cloud mode is gated by a password. Override both in the environment.
-CLOUD_PASSWORD = os.environ.get("SPEECHENHANCE_CLOUD_PASSWORD", "suarifybest")
-TOKEN_SECRET = os.environ.get("SPEECHENHANCE_TOKEN_SECRET", secrets.token_hex(32))
-TOKEN_TTL = 86400
-
-
-def issue_token() -> str:
-    payload = str(int(time.time()))
-    sig = hmac.new(TOKEN_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()
-    return f"{payload}.{sig}"
-
-
-def valid_token(header: str) -> bool:
-    if not header.startswith("Bearer "):
-        return False
-    token = header[7:].strip()
-    try:
-        payload, sig = token.split(".", 1)
-        if abs(time.time() - int(payload)) > TOKEN_TTL:
-            return False
-        expected = hmac.new(TOKEN_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()
-        return hmac.compare_digest(sig, expected)
-    except (ValueError, TypeError):
-        return False
-
-
 def get_engine() -> EnhanceEngine:
     global ENGINE
     if ENGINE is None:
         ENGINE = EnhanceEngine()
     return ENGINE
-
-
-DENOISER = None
-DENOISE_MODEL = ROOT / "checkpoints" / "dpdfnet2_48khz_hr.onnx"
-
-
-def get_denoiser():
-    """DPDFNet2 48 kHz HR via sherpa-onnx, the same model as the bench."""
-    global DENOISER
-    if DENOISER is None:
-        import sherpa_onnx
-        config = sherpa_onnx.OfflineSpeechDenoiserConfig(
-            model=sherpa_onnx.OfflineSpeechDenoiserModelConfig(
-                dpdfnet=sherpa_onnx.OfflineSpeechDenoiserDpdfNetModelConfig(
-                    model=str(DENOISE_MODEL)),
-                num_threads=2,
-                debug=False,
-                provider="cpu",
-            )
-        )
-        DENOISER = sherpa_onnx.OfflineSpeechDenoiser(config)
-    return DENOISER
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -212,64 +130,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             return self._send(200, json.dumps({"token": issue_token()}).encode(), "application/json")
-
-        if self.path == "/api/restore":
-            if length <= 0 or length > 40 * 1024 * 1024:
-                return self._send(400, b"invalid Content-Length", "text/plain")
-            raw = self.rfile.read(length)
-            if not HEAVY_LOCK.acquire(blocking=False):
-                return self._send(429, b"busy, try again", "text/plain")
-            try:
-                x, sr = sf.read(io.BytesIO(raw), dtype="float32")
-                x = np.asarray(x, dtype=np.float32)
-                if x.ndim > 1:
-                    x = x[:, 0]
-                if len(x) / sr > 60:
-                    return self._send(413, b"clip longer than 60 seconds", "text/plain")
-                engine = get_engine()
-                y = engine.enhance(x, sr)
-                buf = io.BytesIO()
-                sf.write(buf, y, RATE, format="WAV", subtype="PCM_16")
-                self._send(200, buf.getvalue(), "audio/wav",
-                           {"X-Model": "voicefixer", "X-Sample-Rate": str(RATE)})
-            except Exception as exc:
-                self._send(500, str(exc).encode(), "text/plain")
-            finally:
-                HEAVY_LOCK.release()
-            return
-
-        if self.path in ("/api/denoise", "/api/restore"):
-            if not origin_allowed(self.headers):
-                if length > 0:
-                    self.rfile.read(length)
-                return self._send(403, b"origin not allowed", "text/plain")
-            if not rate_ok(self.client_address[0]):
-                if length > 0:
-                    self.rfile.read(length)
-                return self._send(429, b"rate limited, try later", "text/plain")
-
-        if self.path == "/api/denoise":
-            if length <= 0 or length > 40 * 1024 * 1024:
-                return self._send(400, b"invalid Content-Length", "text/plain")
-            raw = self.rfile.read(length)
-            if not HEAVY_LOCK.acquire(blocking=False):
-                return self._send(429, b"busy, try again", "text/plain")
-            try:
-                x, sr = sf.read(io.BytesIO(raw), dtype="float32")
-                x = np.asarray(x, dtype=np.float32)
-                if x.ndim > 1:
-                    x = x[:, 0]
-                if len(x) / sr > 60:
-                    return self._send(413, b"clip longer than 60 seconds", "text/plain")
-                out_audio = get_denoiser()(np.ascontiguousarray(x), int(sr))
-                y = np.asarray(out_audio.samples, dtype=np.float32)
-                buf = io.BytesIO()
-                sf.write(buf, y, int(out_audio.sample_rate), format="WAV", subtype="PCM_16")
-                self._send(200, buf.getvalue(), "audio/wav",
-                           {"X-Model": "dpdfnet2_48khz_hr", "X-Sample-Rate": str(out_audio.sample_rate)})
-            except Exception as exc:
-                self._send(500, str(exc).encode(), "text/plain")
-            return
 
         if self.path != "/api/enhance":
             return self._send(404, b"not found", "text/plain")
