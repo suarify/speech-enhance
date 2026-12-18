@@ -903,7 +903,7 @@ function loudnessMatch(reference, samples) {
 }
 
 /* ------------------------------------------------------------- fine-tune --- */
-const ftState = { brightness: 100, pause: 100, smooth: 0, music: 0 }
+const ftState = { brightness: 100, pause: 100, smooth: 0, music: 0, noise: 0 }
 let ftTimer = 0
 
 function processFineTune(raw, beforeRef) {
@@ -945,7 +945,7 @@ function processFineTune(raw, beforeRef) {
       out[i] += b * bedGain * pauseMask
     }
   }
-  // Music bed: approximate Adobe's separate Music stem by blending the
+  // Music bed: approximate a separate music stem by blending the
   // residual (before - enhanced) back wherever speech is NOT dominant.
   const m01 = ftState.music / 100
   if (m01 > 0.001 && beforeRef) {
@@ -958,6 +958,24 @@ function processFineTune(raw, beforeRef) {
       const speechMask = Math.max(0, Math.min(1, (env - 0.03) / 0.1))
       const resid = (i < beforeRef.length ? beforeRef[i] : 0) - raw[i]
       out[i] += resid * mg * (1 - speechMask)
+    }
+  }
+  // White noise: blend back only the high-frequency residual (hiss/air)
+  // outside speech, like a separate noise stem level.
+  const n01 = ftState.noise / 100
+  if (n01 > 0.001 && beforeRef) {
+    const ng = n01 * 0.6
+    const aLp = 1 - Math.exp((-2 * Math.PI * 6000) / RATE)
+    let env = 0
+    let lp = 0
+    const rel = Math.exp(-1 / (0.05 * RATE))
+    for (let i = 0; i < out.length; i++) {
+      const resid = (i < beforeRef.length ? beforeRef[i] : 0) - raw[i]
+      lp += aLp * (resid - lp)
+      const v = Math.abs(raw[i])
+      env = rel * env + (1 - rel) * v
+      const speechMask = Math.max(0, Math.min(1, (env - 0.03) / 0.1))
+      out[i] += (resid - lp) * ng * (1 - speechMask)
     }
   }
   let peak = 0
@@ -987,17 +1005,19 @@ function ftSyncLabels() {
   $('ftPauseVal').textContent = `${ftState.pause}%`
   $('ftSmoothVal').textContent = `${ftState.smooth}%`
   const mv = $('ftMusicVal'); if (mv) mv.textContent = `${ftState.music}%`
+  const nv = $('ftNoiseVal'); if (nv) nv.textContent = `${ftState.noise}%`
 }
 
-function ftSet(bright, pauseAmt, smooth, music = 0) {
-  ftState.brightness = bright; ftState.pause = pauseAmt; ftState.smooth = smooth; ftState.music = music
+function ftSet(bright, pauseAmt, smooth, music = 0, noise = 0) {
+  ftState.brightness = bright; ftState.pause = pauseAmt; ftState.smooth = smooth; ftState.music = music; ftState.noise = noise
   $('ftBright').value = String(bright); $('ftPause').value = String(pauseAmt); $('ftSmooth').value = String(smooth)
   const me = $('ftMusic'); if (me) me.value = String(music)
+  const ne = $('ftNoise'); if (ne) ne.value = String(noise)
   ftSyncLabels()
   clearTimeout(ftTimer); ftTimer = setTimeout(applyFineTune, 120)
 }
 
-for (const [id, key] of [['ftBright', 'brightness'], ['ftPause', 'pause'], ['ftSmooth', 'smooth'], ['ftMusic', 'music']]) {
+for (const [id, key] of [['ftBright', 'brightness'], ['ftPause', 'pause'], ['ftSmooth', 'smooth'], ['ftMusic', 'music'], ['ftNoise', 'noise']]) {
   const el = $(id)
   if (el) el.addEventListener('input', () => {
     ftState[key] = Number(el.value); ftSyncLabels()
@@ -1006,10 +1026,10 @@ for (const [id, key] of [['ftBright', 'brightness'], ['ftPause', 'pause'], ['ftS
 }
 for (const btn of document.querySelectorAll('[data-preset]')) {
   btn.addEventListener('click', () => {
-    if (btn.dataset.preset === 'gentle') ftSet(35, 30, 60, 0)
-    else if (btn.dataset.preset === 'adobe') ftSet(85, 30, 60, 20)
-    else if (btn.dataset.preset === 'sparkle') ftSet(100, 100, 15, 0)
-    else ftSet(100, 100, 0, 0)
+    if (btn.dataset.preset === 'gentle') ftSet(35, 30, 60, 0, 0)
+    else if (btn.dataset.preset === 'balanced') ftSet(85, 30, 60, 20, 10)
+    else if (btn.dataset.preset === 'sparkle') ftSet(100, 100, 15, 0, 0)
+    else ftSet(100, 100, 0, 0, 0)
   })
 }
 ftSyncLabels()
