@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SpeechEnhance - Free Podcast Audio Enhancer and Speech Cleaner (No Upload)</title>
+<title>Free AI Speech Enhancer in Browser (No Sign-Up) | Suarify SpeechEnhance</title>
 <meta name="description" content="Clean up audio for free with 100% privacy. SpeechEnhance removes background noise, room echo and clipping, then enhances clarity so recordings sound studio made. Runs in your browser, no upload, no sign-up.">
 <meta name="keywords" content="speech enhance, speechenhance, free speech enhancement, free audio enhancer, free podcast audio enhancer, suarify, suarify.my, suarify speech enhance, online speech cleaner free, remove background noise from podcast free, browser audio noise remover, ai voice cleaner online free, offline audio noise remover browser, no upload podcast audio enhancer, private browser voice cleaner, webassembly audio enhancer, client side speech enhancement, clean up podcast audio without uploading, remove room echo from voice recording free, fix bad mic audio in browser, free alternative to adobe podcast enhance, instant voice isolation no sign up, voice fixer, denoise speech, dereverberation, declipping, bandwidth extension, 48kHz mono WAV penambah baik suara, pembersih audio, buang bunyi bising, hilangkan gema, baiki rakaman suara, audio podcast melayu, suara lebih jelas, tanpa muat naik, privasi audio, percuma, pembersih suara dalam talian, pengurangan hingar, pemulihan audio, suara jernih, tingkatkan kualiti audio, ameliorer la voix, nettoyer l audio, supprimer le bruit de fond, reduction d echo, dereverberation, restauration vocale, debruitage, podcast, enregistrement vocal, gratuit, sans envoi de fichier, confidentialite, sans inscription, qualite studio, nettoyage audio en ligne, rehausser la parole">
 <meta name="robots" content="index, follow">
@@ -11,7 +11,7 @@
 <meta name="author" content="Suarify">
 <meta property="og:site_name" content="SpeechEnhance by Suarify">
 <meta property="og:type" content="website">
-<meta property="og:title" content="SpeechEnhance - Clean up audio for free with 100% privacy">
+<meta property="og:title" content="Free AI Speech Enhancer in Browser (No Sign-Up) | Suarify SpeechEnhance">
 <meta property="og:description" content="Enhance the voice, restore the take. Free, private speech enhancement that makes any recording sound studio made.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://speech-enhance.suarify.my/client/index.html">
@@ -38,6 +38,41 @@
   "publisher": { "@type": "Organization", "name": "Suarify", "url": "https://suarify.my" }
 }
 </script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is Suarify SpeechEnhance really free?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. The browser tool at speech-enhance.suarify.my is free to use, with no sign-up and no watermark on the output." }
+    },
+    {
+      "@type": "Question",
+      "name": "Does it upload my audio?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. In offline mode the model runs locally on your device via WebGPU or WebAssembly. Your audio stays on your device; only an optional cloud mode sends files to a server." }
+    },
+    {
+      "@type": "Question",
+      "name": "What audio formats are supported?",
+      "acceptedAnswer": { "@type": "Answer", "text": "You can load WAV, MP3, M4A and FLAC files. Enhanced output is 48 kHz mono WAV." }
+    },
+    {
+      "@type": "Question",
+      "name": "Do I need to install anything?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. Open the page in a modern browser with WebGPU support, drop in a file (or use the sample), and enhance. The model downloads once and is cached on your device." }
+    }
+  ]
+}
+</script>
+<style>
+  .seo-copy { max-width:860px; margin:56px auto 0; padding:0 clamp(16px,5vw,64px) 8px; color:#333; font-size:16px; line-height:1.65; }
+  .seo-copy h2 { color:var(--ink); font-size:28px; letter-spacing:-.02em; line-height:1.25; margin:38px 0 12px; }
+  .seo-copy h3 { color:var(--ink); font-size:20px; letter-spacing:-.01em; margin:26px 0 8px; }
+  .seo-copy p { margin:0 0 14px; }
+  .seo-copy a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
+</style>
 <style>
   :root {
     --ink:#111; --paper:#fff; --mute:#6b6b6b; --line:#e6e6e6;
@@ -295,7 +330,7 @@
   footer { border-top:1px solid var(--line); padding:20px clamp(16px,5vw,64px); font-size:12px; color:var(--mute); line-height:1.7; text-align:center; }
   footer a { color:var(--ink); }
   .fine { opacity:.75; margin:4px 0 0; }
-  .seo-index { height:1px; overflow:hidden; opacity:.1; font-size:1px; line-height:1px; margin:0; padding:0; }
+
 </style>
 </head>
 <body>
@@ -374,7 +409,7 @@
     <div class="modal-card">
       <button class="modal-close" id="demoClose" aria-label="Close">&times;</button>
       <h2 id="demoTitle">Hear it for yourself</h2>
-      <p class="modal-sub">A 14 second Malay voice note recorded on a noisy street. Same audio, two versions - flip the switch while it plays.</p>
+      <p class="modal-sub">An outdoor backyard voice note with street noise and soft jazz behind it. Same audio, two versions - flip the switch while it plays.</p>
       <div class="demo-loading" id="demoLoading">Loading the pre-rendered sample...</div>
       <div id="demoBody" class="hidden">
         <div class="wavewrap">
@@ -562,21 +597,26 @@
   <p class="fine">SpeechEnhance by Suarify. Model: VoiceFixer, CC BY 4.0. <a href="./../LICENSE/THIRD_PARTY_NOTICES.md">Notices</a> &middot; <a href="./../bench/index.html">Model bench</a></p>
 </footer>
 
-<!-- Indexing text: 1px / opacity .1 so it does not compete with the UI. -->
-<div class="seo-index" aria-hidden="true">
-  <p>SpeechEnhance by Suarify, free speech enhancement and podcast audio cleanup</p>
-  <p>High-Intent SEO Keywords</p>
-  <p>Primary Keywords: free podcast audio enhancer, speech enhance free, online speech cleaner free, remove background noise from podcast free, browser audio noise remover, ai voice cleaner online free, suarify speech enhance, speechenhance</p>
-  <p>Differentiator Keywords (Offline, WASM, Privacy): offline audio noise remover browser, no upload podcast audio enhancer, private browser voice cleaner, webassembly audio enhancer, client side speech enhancement</p>
-  <p>Long-Tail Pain-Point Keywords: clean up podcast audio without uploading, remove room echo from voice recording free, fix bad mic audio in browser, free alternative to adobe podcast enhance, instant voice isolation no sign up</p>
-  <p>Brand: Suarify, suarify.my, Suarify Speech Enhance, SpeechEnhance. Free to use, no account, no watermark.</p>
-  <p>Bahasa Melayu: penambah baik suara, pembersih audio, buang bunyi bising, hilangkan gema bilik, baiki rakaman suara, audio podcast, suara lebih jelas, tanpa muat naik, privasi audio, percuma, pembersih suara dalam talian, pengurangan hingar, penyahreverberasi, pemulihan audio, rakaman telefon, suara jernih, tingkatkan kualiti audio, aplikasi suara percuma.</p>
-  <p>Francais: ameliorer la voix, nettoyer l audio, supprimer le bruit de fond, reduction d echo, dereverberation, restauration vocale, debruitage, podcast, enregistrement vocal, gratuit, sans envoi de fichier, confidentialite, sans inscription, qualite studio, rehausser la parole, nettoyage audio en ligne.</p>
-  <p>English long tail: free noise remover for voice recordings, clean up phone call recording, remove fan noise from podcast, fix muffled microphone audio, broadcast quality voice, offline audio cleanup, browser based speech restoration, no upload audio editor, private podcast enhancer.</p>
-  <p>Option 1, Privacy and Speed Focus. Headline: Studio-Quality Podcast Audio. Zero Uploads. 100% Free. Subheadline: Clean up background noise, room echo, and muffled mics directly in your browser. Powered by local WebAssembly AI, your audio never leaves your device.</p>
-  <p>Option 2, Adobe Podcast Alternative. Headline: Pro Speech Enhancement Without the Cloud Wait or Paywall. Subheadline: Get crisp, broadcast-ready vocals in seconds without uploading your raw files to remote servers.</p>
-  <p>Option 3, Short Meta. Free Podcast Audio Enhancer and Speech Cleaner, no upload, offline WASM, by Suarify.</p>
-</div>
+<!-- Crawlable copy below the app UI: how it works, formats, privacy, FAQ. -->
+<section class="seo-copy" aria-label="About SpeechEnhance">
+  <h2>Free AI speech enhancer in your browser</h2>
+  <p>SpeechEnhance by Suarify is a free AI speech enhancer that runs entirely in your browser. Drop in a voice recording and it removes background noise, room echo and clipping, then restores clarity and bandwidth so the result sounds like it was recorded in a professional podcast studio. There is no sign-up, no watermark and no daily limit: open the page, load a file, enhance, download.</p>
+  <h2>How it works</h2>
+  <p>Your audio never needs to leave your device. In offline mode the VoiceFixer model runs locally through WebGPU, with WebAssembly and CPU fallbacks, inside the page. The model was trained to do three things at once: denoise, dereverberate and declip the recording, then extend its bandwidth back toward full-band speech at 48 kHz. Because processing happens on your own GPU, results stay private even for sensitive recordings such as client calls, interviews and voice notes. The model downloads once and is cached on your device, so repeat enhances start quickly. If your browser lacks WebGPU, an optional cloud mode sends the file to our server instead; offline mode is the default.</p>
+  <h2>Formats and output</h2>
+  <p>Load WAV, MP3, M4A or FLAC files. Enhanced audio is exported as 48 kHz mono WAV, ready to drop into your editor, podcast host or captioning tool. Typical sources include phone voice notes recorded outdoors, podcast takes ruined by fan or traffic noise, meeting recordings with strong room echo, and old compressed calls that sound muffled or thin. If you are comparing engines before you commit, our public benchmark at <a href="./../bench/index.html">speech-enhance.suarify.my/bench</a> plays the same degraded take through every engine we could run locally, loudness-matched so the comparison is fair.</p>
+  <h2>A free Adobe Podcast Enhance alternative</h2>
+  <p>Many people look for a free Adobe Podcast alternative without login because cloud tools require an account, upload your file and apply usage limits on free plans. Suarify SpeechEnhance flips that model: zero sign-up, no daily limits, and 100% local browser privacy via WebGPU and WebAssembly. As a Malaysian-built tool, it is tuned with local and ASEAN recording conditions in mind, from traffic-heavy street voice notes to echoey rooms. Read our full comparison, <a href="https://blog.suarify.my/speechenhance-studio-clean-voice-running-entirely-in-your-browser/">Suarify vs Adobe Podcast Enhance Speech</a>, on the Suarify blog.</p>
+  <h2>FAQ</h2>
+  <h3>Is Suarify SpeechEnhance really free?</h3>
+  <p>Yes. The browser tool at speech-enhance.suarify.my is free to use, with no sign-up and no watermark on the output.</p>
+  <h3>Does it upload my audio?</h3>
+  <p>No. In offline mode the model runs locally on your device via WebGPU or WebAssembly. Your audio stays on your device; only an optional cloud mode sends files to a server.</p>
+  <h3>What audio formats are supported?</h3>
+  <p>You can load WAV, MP3, M4A and FLAC files. Enhanced output is 48 kHz mono WAV.</p>
+  <h3>Do I need to install anything?</h3>
+  <p>No. Open the page in a modern browser with WebGPU support, drop in a file (or use the sample), and enhance. The model downloads once and is cached on your device.</p>
+</section>
 
 <script type="module" src="./app.mjs"></script>
 </body>
