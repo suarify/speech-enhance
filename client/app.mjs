@@ -902,10 +902,107 @@ function loudnessMatch(reference, samples) {
   return out
 }
 
+/* ------------------------------------------------------------- fine-tune --- */
+const ftState = { brightness: 100, pause: 100, smooth: 0 }
+let ftTimer = 0
+
+function processFineTune(raw, beforeRef) {
+  const out = new Float32Array(raw)
+  const b01 = ftState.brightness / 100
+  const p01 = ftState.pause / 100
+  const s01 = ftState.smooth / 100
+  // Brightness: one-pole lowpass, 100% ~ 16 kHz (near-transparent), 0% ~ 1.8 kHz
+  if (b01 < 0.999) {
+    const fc = 1800 * Math.pow(16000 / 1800, b01)
+    const a = 1 - Math.exp((-2 * Math.PI * fc) / RATE)
+    let y = 0
+    for (let i = 0; i < out.length; i++) { y += a * (out[i] - y); out[i] = y }
+  }
+  // Smooth level: gentle compressor (envelope follower, threshold 0.25)
+  if (s01 > 0.001) {
+    const ratio = 1 + s01 * 3
+    const atk = Math.exp(-1 / (0.005 * RATE))
+    const rel = Math.exp(-1 / (0.12 * RATE))
+    let env = 0
+    for (let i = 0; i < out.length; i++) {
+      const v = Math.abs(out[i])
+      env = v > env ? atk * env + (1 - atk) * v : rel * env + (1 - rel) * v
+      const g = env > 0.25 ? Math.pow(0.25 / env, 1 - 1 / ratio) : 1
+      out[i] *= g
+    }
+  }
+  // Pause cleanup: amount 100 = deep-clean as enhanced; lower = blend the
+  // original bed back into pauses only (mask where enhanced is quiet).
+  if (p01 < 0.999 && beforeRef) {
+    const bedGain = (1 - p01) * 0.4
+    let env = 0
+    const rel = Math.exp(-1 / (0.05 * RATE))
+    for (let i = 0; i < out.length; i++) {
+      const v = Math.abs(out[i])
+      env = rel * env + (1 - rel) * v
+      const pauseMask = Math.max(0, Math.min(1, (0.09 - env) / 0.07))
+      const b = i < beforeRef.length ? beforeRef[i] : 0
+      out[i] += b * bedGain * pauseMask
+    }
+  }
+  let peak = 0
+  for (let i = 0; i < out.length; i++) peak = Math.max(peak, Math.abs(out[i]))
+  if (peak > 0.98) { const g = 0.95 / peak; for (let i = 0; i < out.length; i++) out[i] *= g }
+  return out
+}
+
+function applyFineTune() {
+  if (!player.rawEnhanced) return
+  pause()
+  const ctx = audioCtx()
+  const processed = processFineTune(player.rawEnhanced, player.rawNormal)
+  const b = ctx.createBuffer(1, processed.length, RATE)
+  b.copyToChannel(processed, 0)
+  player.buffers.enhanced = b
+  player.peaks.enhanced = peaksOf(processed)
+  const link = $('dlLink')
+  const old = link.href
+  if (old && old.startsWith('blob:')) URL.revokeObjectURL(old)
+  link.href = URL.createObjectURL(new Blob([encodeWav(processed, RATE)], { type: 'audio/wav' }))
+  if (player.mode === 'enhanced') draw()
+}
+
+function ftSyncLabels() {
+  $('ftBrightVal').textContent = `${ftState.brightness}%`
+  $('ftPauseVal').textContent = `${ftState.pause}%`
+  $('ftSmoothVal').textContent = `${ftState.smooth}%`
+}
+
+function ftSet(bright, pauseAmt, smooth) {
+  ftState.brightness = bright; ftState.pause = pauseAmt; ftState.smooth = smooth
+  $('ftBright').value = String(bright); $('ftPause').value = String(pauseAmt); $('ftSmooth').value = String(smooth)
+  ftSyncLabels()
+  clearTimeout(ftTimer); ftTimer = setTimeout(applyFineTune, 120)
+}
+
+for (const [id, key] of [['ftBright', 'brightness'], ['ftPause', 'pause'], ['ftSmooth', 'smooth']]) {
+  const el = $(id)
+  if (el) el.addEventListener('input', () => {
+    ftState[key] = Number(el.value); ftSyncLabels()
+    clearTimeout(ftTimer); ftTimer = setTimeout(applyFineTune, 120)
+  })
+}
+for (const btn of document.querySelectorAll('[data-preset]')) {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.preset === 'gentle') ftSet(35, 30, 60)
+    else if (btn.dataset.preset === 'sparkle') ftSet(100, 100, 15)
+    else ftSet(100, 100, 0)
+  })
+}
+ftSyncLabels()
+
 function setResult(beforeSamples, afterSamples, filename) {
   const ctx = audioCtx()
   const before = normalizeForPlayback(beforeSamples)
   const after = loudnessMatch(before, afterSamples)
+  player.rawNormal = before
+  player.rawEnhanced = after
+  ftSet(100, 100, 0)
 
   const mk = (samples) => {
     const b = ctx.createBuffer(1, samples.length, RATE)

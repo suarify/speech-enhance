@@ -72,6 +72,16 @@
   .seo-copy h3 { color:var(--ink); font-size:20px; letter-spacing:-.01em; margin:26px 0 8px; }
   .seo-copy p { margin:0 0 14px; }
   .seo-copy a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
+  .finetune { margin-top:18px; padding:16px 4px 4px; border-top:1px solid #e6e6e6; }
+  .ft-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
+  .ft-title { font-size:15px; font-weight:700; letter-spacing:.02em; }
+  .ft-presets { display:inline-flex; gap:6px; }
+  .ft-presets button { font:inherit; font-size:13px; font-weight:600; padding:7px 13px; border:1px solid #111; border-radius:100px; background:#fff; color:#111; cursor:pointer; }
+  .ft-presets button:hover { background:#111; color:#fff; }
+  .ft-row { display:flex; align-items:center; gap:14px; padding:5px 0; font-size:14px; }
+  .ft-row > span:first-child { width:118px; flex:none; font-weight:600; }
+  .ft-row input[type=range] { flex:1; accent-color:#0d9488; height:22px; }
+  .ft-val { width:44px; text-align:right; color:#6b6b6b; font-variant-numeric:tabular-nums; }
 </style>
 <style>
   :root {
@@ -568,6 +578,19 @@
             <span class="knob"></span>
           </button>
         </div>
+      </div>
+      <div class="finetune" id="finetune">
+        <div class="ft-head">
+          <span class="ft-title">Fine-tune</span>
+          <span class="ft-presets">
+            <button type="button" data-preset="gentle">Gentle</button>
+            <button type="button" data-preset="original">Original</button>
+            <button type="button" data-preset="sparkle">Extra sparkle</button>
+          </span>
+        </div>
+        <label class="ft-row"><span>Brightness</span><input type="range" id="ftBright" min="0" max="100" value="100"><span class="ft-val" id="ftBrightVal">100%</span></label>
+        <label class="ft-row"><span>Pause cleanup</span><input type="range" id="ftPause" min="0" max="100" value="100"><span class="ft-val" id="ftPauseVal">100%</span></label>
+        <label class="ft-row"><span>Smooth level</span><input type="range" id="ftSmooth" min="0" max="100" value="0"><span class="ft-val" id="ftSmoothVal">0%</span></label>
       </div>
       <div class="dl">
         <a id="dlLink" class="dlbtn" download="audio-enhanced.wav" aria-label="Download enhanced audio" title="Download enhanced audio">
