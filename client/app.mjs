@@ -1027,7 +1027,7 @@ for (const [id, key] of [['ftBright', 'brightness'], ['ftPause', 'pause'], ['ftS
 for (const btn of document.querySelectorAll('[data-preset]')) {
   btn.addEventListener('click', () => {
     if (btn.dataset.preset === 'gentle') ftSet(35, 30, 60, 0, 0)
-    else if (btn.dataset.preset === 'balanced') ftSet(85, 30, 60, 20, 10)
+    else if (btn.dataset.preset === 'balanced') ftSet(0, 95, 60, 0, 0)
     else if (btn.dataset.preset === 'sparkle') ftSet(100, 100, 15, 0, 0)
     else ftSet(100, 100, 0, 0, 0)
   })
